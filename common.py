@@ -8,6 +8,8 @@ from sklearn.preprocessing import KBinsDiscretizer, OneHotEncoder, StandardScale
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import BernoulliNB, GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier, AdaBoostClassifier, GradientBoostingClassifier
 
 SEED = 42
 DATA_PATH = "../data/adult_8000.csv"
@@ -84,3 +86,25 @@ def q2_pipelines():
         "kNN": Pipeline([("pre", make_preprocessor(scale=True)),
                          ("clf", KNeighborsClassifier())]),
     }
+
+def q4_pipelines():
+    """Unfitted Q4 pipelines (same structure as in 06_q4_trees_ensembles.ipynb), keyed by name."""
+    def tree_pipe(clf):
+        return Pipeline([("pre", make_preprocessor(scale=False)), ("clf", clf)])
+    return {
+        "DecisionTree": tree_pipe(DecisionTreeClassifier(random_state=SEED)),
+        "RandomForest": tree_pipe(RandomForestClassifier(random_state=SEED)),
+        "AdaBoost": tree_pipe(AdaBoostClassifier(random_state=SEED)),
+        "GradientBoosting": tree_pipe(GradientBoostingClassifier(random_state=SEED)),
+    }
+
+
+def build_candidates(names, results_dir="../results"):
+    """Rebuild unfitted pipelines of the finalized candidates from the saved best parameters."""
+    import json
+    base = {**q2_pipelines(), **q4_pipelines()}
+    params = {}
+    for fname in ["q2_best_params.json", "q4_best_params.json"]:
+        with open(f"{results_dir}/{fname}") as fh:
+            params.update(json.load(fh))
+    return {n: base[n].set_params(**params[n]) for n in names}
