@@ -5,6 +5,9 @@ from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import KBinsDiscretizer, OneHotEncoder, StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.naive_bayes import BernoulliNB, GaussianNB
+from sklearn.neighbors import KNeighborsClassifier
 
 SEED = 42
 DATA_PATH = "../data/adult_8000.csv"
@@ -69,3 +72,15 @@ def make_nb_preprocessor(n_bins=5, numeric_cols=None, categorical_cols=None):
         ("num", Pipeline(num_steps), numeric_cols),
         ("cat", Pipeline(cat_steps), categorical_cols),
     ])
+def q2_pipelines():
+    """Unfitted Q2 pipelines (same structure as in 05_q2_classifiers.ipynb), keyed by name."""
+    return {
+        "LogReg": Pipeline([("pre", make_preprocessor(scale=True)),
+                            ("clf", LogisticRegression(max_iter=2000))]),
+        "NaiveBayes": Pipeline([("pre", make_nb_preprocessor()),
+                                ("clf", BernoulliNB())]),
+        "NaiveBayes_Gaussian": Pipeline([("pre", make_preprocessor(scale=False)),
+                                         ("clf", GaussianNB())]),
+        "kNN": Pipeline([("pre", make_preprocessor(scale=True)),
+                         ("clf", KNeighborsClassifier())]),
+    }
