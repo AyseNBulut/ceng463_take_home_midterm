@@ -1,0 +1,7 @@
+experiment,mean_auc,std_auc
+A VALID: select inside CV (noise only),0.5152,0.1005
+A INVALID: select on all rows (noise only),0.7891,0.0619
+B VALID: scaler inside CV (numeric only),0.8364,0.013
+B INVALID: scaler fitted on all rows (numeric only),0.8364,0.013
+C VALID: honest features,0.8985,0.0088
+C INVALID: feature derived from the target,0.9975,0.0007
