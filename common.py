@@ -4,7 +4,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import KBinsDiscretizer, OneHotEncoder, StandardScaler
 
 SEED = 42
 DATA_PATH = "../data/adult_8000.csv"
@@ -41,6 +41,26 @@ def make_preprocessor(scale=True, numeric_cols=None, categorical_cols=None):
     num_steps = [("imputer", SimpleImputer(strategy="median"))]
     if scale:
         num_steps.append(("scaler", StandardScaler()))
+    cat_steps = [
+        ("imputer", SimpleImputer(strategy="constant", fill_value="Missing")),
+        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+    ]
+    return ColumnTransformer([
+        ("num", Pipeline(num_steps), numeric_cols),
+        ("cat", Pipeline(cat_steps), categorical_cols),
+    ])
+
+def make_nb_preprocessor(n_bins=5, numeric_cols=None, categorical_cols=None):
+    """Representation for Bernoulli Naive Bayes: every feature becomes binary.
+    Numeric features are cut into quantile bins (fitted on training data only)
+    and one-hot encoded; categorical features are one-hot encoded."""
+    numeric_cols = numeric_cols or NUMERIC_COLS
+    categorical_cols = categorical_cols or CATEGORICAL_COLS
+    num_steps = [
+        ("imputer", SimpleImputer(strategy="median")),
+        ("bins", KBinsDiscretizer(n_bins=n_bins, encode="onehot-dense",
+                                  strategy="quantile")),
+    ]
     cat_steps = [
         ("imputer", SimpleImputer(strategy="constant", fill_value="Missing")),
         ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),

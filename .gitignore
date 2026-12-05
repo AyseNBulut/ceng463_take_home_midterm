@@ -1,3 +1,16 @@
+# report and generated results stay out of the repository
+report/
+results/*
+!results/.gitkeep
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# Python / Jupyter
 __pycache__/
 .ipynb_checkpoints/
 .venv/
