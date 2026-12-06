@@ -7,11 +7,11 @@ Questions 1, 2, 4 and 5 use the **Adult Income** dataset (OpenML). Question 3 (r
 
 | Part | Topic | Notebook(s) | Status |
 |------|-------|-------------|--------|
-| Q1 | Data audit, leakage-safe preprocessing, leakage demos | `00`–`04` | Code done |
-| Q2 | Classifiers (LogReg, Naive Bayes, kNN), metrics, error analysis | `05` | Code done |
-| Q3 | Regression and regularization (California Housing) | `08` | Code done |
-| Q4 | Decision trees and ensembles | `06` | Code done |
-| Q5 | Robustness, bootstrap, model selection, final test | `07` | Code done, final test run once |
+| Q1 | Data audit, leakage-safe preprocessing, leakage demos | `00`–`04` | Done |
+| Q2 | Classifiers (LogReg, Naive Bayes, kNN), metrics, error analysis | `05` | Done |
+| Q3 | Regression and regularization (California Housing) | `08` | Done |
+| Q4 | Decision trees and ensembles | `06` | Done |
+| Q5 | Robustness, bootstrap, model selection, final test | `07` | Done, final test run once |
 
 ## Repository layout
 
@@ -28,7 +28,7 @@ requirements.txt     pinned package versions
 
 ## Environment
 
-- Python 3.x with the packages in `requirements.txt`
+- Python 3.13 with the packages in `requirements.txt`
 - Install: `pip install -r requirements.txt`
 - Notebook 00 downloads Adult from OpenML and notebook 08 downloads California Housing through scikit-learn (first run only, then cached in `data/`), so these two need an internet connection. All other notebooks read the saved CSV.
 - Global random seed: `SEED = 42` (in `common.py`). Q5 cross-validation uses `SEED + 1` so its folds differ from the ones used for tuning.
@@ -59,7 +59,8 @@ Notebook 07 rebuilds the candidate models from `q2_best_params.json` and `q4_bes
   - `RUN_FINAL_TEST` must be `True` to evaluate.
   - After the evaluation it writes `results/q5_test_done.txt`. If this file exists, the cell only displays the saved results (`results/q5_test_results.csv`) and does not evaluate again.
   - A fresh checkout has no `results/q5_test_done.txt`, so running notebook 07 there with `RUN_FINAL_TEST = True` performs the single test evaluation again. Do not delete the marker file in the working copy that produced the reported numbers.
-- The selected model and all decisions are saved before the test evaluation in `results/q5_frozen_config.json`. A copy of the original file is kept as `results/q5_frozen_config_original.json`, because re-running notebook 07 rewrites the first one (including its timestamp).
+- The selected model and all decisions are saved in `results/q5_frozen_config.json` before the test evaluation.
+- Note on the re-run of notebook 07: the test was evaluated on 2026-12-05 at 15:51. After that, the test cell was changed so that it shows the saved results instead of raising an error, and notebook 07 was re-run once (16:01) to check that it runs cleanly. The test was not evaluated again. This re-run overwrote `q5_frozen_config.json`, and the copy `q5_frozen_config_original.json` was also made after the re-run, so both files show a time after the test. The re-run also changed the timing-based cost scores slightly. The candidates, hyperparameters, weights, selection rule and selected model are the same in both runs. Details are in the reproducibility appendix of the report.
 - Question 3 uses its own 60/20/20 split (seed 42) of California Housing. Only train and validation are used there; its test part is never touched.
 
 ## Main design choices
@@ -79,8 +80,8 @@ Each notebook saves its tables and figures to `results/` with the question prefi
 
 ## Report
 
-The LaTeX source is in `report/` (`main.tex` plus one file per question) and is compiled to PDF. The submitted ZIP contains the report source, the PDF, the tables and figures, and this code.
+The LaTeX source is in `report/` (`main.tex` plus one file per question: `q1.tex`, `q2.tex`, `q3.tex`, `q4.tex`, `q5.tex`, `q5e.tex`, `q1_protocol_figure.tex`) and is compiled to PDF. The submitted ZIP contains the report source, the PDF, the tables and figures, and this code.
 
 ## LLM usage
 
-An LLM was used for coding help, debugging, environment setup and LaTeX formatting. The scientific interpretation and conclusions in the report were written by the student. Details are in the LLM Usage Disclosure section of the report.
+LLMs were used for coding help and for explaining topics, drafting and checking the report text. Details are in the LLM Usage Disclosure section of the report.
