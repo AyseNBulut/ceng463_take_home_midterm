@@ -82,4 +82,4 @@ The LaTeX source is in `report/` (`main.tex` plus one file per question: `q1.tex
 
 ## LLM usage
 
-LLMs were used for coding help and for explaining topics, drafting and checking the report text. Details are in the LLM Usage Disclosure section of the report.
+LLMs were used for coding help and for explaining topics, drafting latex code template and checking the report text. Details are in the LLM Usage Disclosure section of the report.
