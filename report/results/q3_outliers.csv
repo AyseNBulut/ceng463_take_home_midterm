@@ -1,0 +1,9 @@
+feature,n_outliers,share,median,max
+MedInc,408,0.033,3.552,15.0
+HouseAge,0,0.0,29.0,52.0
+AveRooms,290,0.023,5.223,61.812
+AveBedrms,837,0.068,1.05,11.411
+Population,712,0.058,1170.0,35682.0
+AveOccup,435,0.035,2.816,599.714
+Latitude,0,0.0,34.26,41.95
+Longitude,0,0.0,-118.5,-114.31

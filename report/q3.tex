@@ -1,0 +1,388 @@
+\subsection{Question 3: Regression, regularization and generalization}
+\label{sec:q3}
+
+\subsubsection*{(a) Data audit and partitions}
+
+For Question 3, I used the California Housing dataset. Each row is a census
+district (20{,}640 districts) with 8 numeric features, and the target
+(MedHouseVal) is the median house value of the district in units of
+\$100{,}000. I report MAE and RMSE in US dollars and $R^2$ without units. I
+split the data before any fitting into 12{,}384 training, 4{,}128 validation
+and 4{,}128 test rows (60/20/20, random split, seed 42). The test part was
+never used in Question 3. Scaling is done inside scikit-learn pipelines, so
+it is fitted only on the training folds, and tuning uses 5-fold
+cross-validation with RMSE. All audit statistics below come from the
+training part only, so the validation and test data do not affect any
+decision.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Audit of the training part (12{,}384 rows). Outliers are counted with the 1.5\,IQR rule and were not removed.
+The last column is the Pearson correlation with the target. The target row is in units of \$100{,}000.}
+\label{tab:q3-audit}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Feature & Mean & Std & Min & Max & Skew & IQR outliers & share & $r$ with target \\
+\midrule
+MedInc      & 3.870 & 1.888 & 0.500 & 15.000 & 1.59 & 408 & 3.3\% & 0.689 \\
+HouseAge    & 28.586 & 12.608 & 1 & 52 & 0.07 & 0 & 0.0\% & 0.106 \\
+AveRooms    & 5.412 & 2.077 & 0.889 & 61.812 & 9.18 & 290 & 2.3\% & 0.179 \\
+AveBedrms   & 1.093 & 0.362 & 0.375 & 11.411 & 14.73 & 837 & 6.8\% & $-0.061$ \\
+Population  & 1427.3 & 1141.0 & 3 & 35682 & 5.82 & 712 & 5.8\% & $-0.034$ \\
+AveOccup    & 3.033 & 7.074 & 0.692 & 599.714 & 76.93 & 435 & 3.5\% & $-0.031$ \\
+Latitude    & 35.642 & 2.131 & 32.560 & 41.950 & 0.45 & 0 & 0.0\% & $-0.144$ \\
+Longitude   & $-119.580$ & 2.005 & $-124.350$ & $-114.310$ & $-0.28$ & 0 & 0.0\% & $-0.044$ \\
+\midrule
+MedHouseVal (target) & 2.068 & 1.151 & 0.150 & 5.000 & 0.97 & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+There are no missing values. The target is right-skewed (skewness 0.97), and
+579 training districts (4.7\%) have exactly the maximum value of \$500{,}001
+(Figure~\ref{fig:q3-target}). This means that the target is capped: every
+value above \$500{,}000 was saved as \$500{,}001. Because of this, even a
+perfect prediction for an expensive district looks like an error, and these
+districts increase RMSE more than MAE. \newline
+
+Two pairs of features are strongly correlated (Table~\ref{tab:q3-corr},
+Figure~\ref{fig:q3-corr}). Latitude and Longitude have $r = -0.925$, because
+California goes from the northwest to the southeast. AveRooms and AveBedrms
+have $r = 0.783$, because houses with more rooms also have more bedrooms.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Predictor pairs with $|r|>0.7$ (training part).}
+\label{tab:q3-corr}
+\begin{tabular}{llr}
+\toprule
+Feature A & Feature B & Pearson $r$ \\
+\midrule
+AveRooms & AveBedrms & 0.783 \\
+Latitude & Longitude & $-0.925$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{results/q3_target_hist.png}
+\caption{Distribution of the target in the training part (left: USD, right: log scale). The spike at \$500{,}000 is the cap.}
+\label{fig:q3-target}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\linewidth]{results/q3_corr_heatmap.png}
+\caption{Pearson correlation matrix of the training part.}
+\label{fig:q3-corr}
+\end{figure}
+
+Some features have extreme values. For example, AveOccup (people per
+household) has a median of 2.8 but a maximum of 600, AveRooms has a maximum
+of 61.8, and Population reaches 35{,}682. By the 1.5 IQR rule, 0\% to 6.8\%
+of the values of each feature are outliers. I did not remove them, because
+they may be real districts (for example dormitories or holiday areas).
+Tree models are not affected much by such values, but linear models are,
+because an extreme value multiplied by a coefficient can change the
+prediction a lot.
+
+
+\subsubsection*{(b) Models and tuning}
+
+I fitted six models: a Dummy regressor (always predicts the training mean),
+Ordinary Least Squares (OLS), Ridge, Lasso, a decision-tree regressor and a
+random-forest regressor. Ridge and Lasso add a penalty to OLS: Ridge makes
+all coefficients smaller, while Lasso can make some coefficients exactly zero.
+For the Dummy and the linear models, a StandardScaler is placed inside the
+pipeline. Scaling is important for Ridge and Lasso, because the same penalty
+is applied to every coefficient, so all features should be on the same scale.
+The tree models do not need scaling. The search spaces and the selected
+values are given in Table~\ref{tab:q3-tuning}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Tuning grids and selected values (5-fold CV on the training part). CV RMSE is in USD.}
+\label{tab:q3-tuning}
+\begin{tabular}{p{2.3cm}p{6.2cm}p{4.2cm}r}
+\toprule
+Model & Search space & Selected & CV RMSE \\
+\midrule
+Ridge & $\alpha \in \text{logspace}(-3,3)$, 61 values & $\alpha = 0.794$ & 71{,}837 \\
+Lasso & $\alpha \in \text{logspace}(-4,0)$, 61 values & $\alpha = 4.64\times10^{-4}$ & 71{,}836 \\
+Decision tree & depth $\in\{2,4,\dots,12,\mathrm{None}\}$, min leaf $\in\{1,5,10,20,50\}$ & depth None, min leaf 20 & 61{,}493 \\
+Random forest & 150 trees; depth $\in\{10,\mathrm{None}\}$, min leaf $\in\{1,3,5\}$, max features $\in\{0.5,1.0\}$ &
+ depth None, max features 0.5, min leaf 1 & 50{,}863 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsubsection*{(c) Underfitting, overfitting and the bias--variance framework}
+
+To study underfitting and overfitting, I drew two complexity curves with
+5-fold CV on the training part (Figure~\ref{fig:q3-complexity}): polynomial
+degree 1--4 for OLS and Ridge ($\alpha = 10$), and the maximum depth of a
+decision tree (1--20). In the bias--variance framework, a model that is too
+simple has high bias: training and validation errors are both high and close
+(underfitting). A model that is too complex has high variance: the training
+error is low but the validation error is high (overfitting).
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Polynomial complexity study (RMSE in USD; mean over 5 folds; the validation value is the mean of the held-out folds).}
+\label{tab:q3-poly}
+\begin{tabular}{llrrr}
+\toprule
+Model & Degree & Train RMSE & Validation RMSE & Std of validation RMSE \\
+\midrule
+OLS & 1 & 71{,}707 & 71{,}837 & 1{,}140 \\
+OLS & 2 & 64{,}509 & 317{,}942 & 338{,}002 \\
+OLS & 3 & 57{,}892 & 18{,}571{,}367 & 22{,}586{,}632 \\
+OLS & 4 & 52{,}540 & 491{,}733{,}750 & 607{,}636{,}163 \\
+Ridge ($\alpha=10$) & 1 & 71{,}708 & 71{,}839 & 1{,}144 \\
+Ridge ($\alpha=10$) & 2 & 64{,}645 & 179{,}016 & 219{,}616 \\
+Ridge ($\alpha=10$) & 3 & 60{,}075 & 414{,}461 & 681{,}418 \\
+Ridge ($\alpha=10$) & 4 & 56{,}358 & 14{,}335{,}774 & 18{,}641{,}512 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/q3_complexity_curves.png}
+\caption{Training versus cross-validated RMSE. Left: polynomial degree (logarithmic $y$-axis). Right: decision-tree depth (band: $\pm1$ std of the validation folds).}
+\label{fig:q3-complexity}
+\end{figure}
+
+The linear model of degree 1 underfits: its training and validation RMSE are
+almost the same (about \$71{,}700 and \$71{,}800), and much worse than the
+tree models. A straight line cannot capture complex effects such as location.
+With polynomial degrees 2--4, the training RMSE keeps falling, but the
+validation RMSE explodes, up to \$492 million at degree 4
+(Table~\ref{tab:q3-poly}). This is overfitting, but it is mainly caused by
+the extreme values from (a). For example, AveOccup = 600 is about 84 standard
+deviations above the mean, and its fourth power is huge, so even a small
+coefficient gives a crazy prediction when such a row is in the validation
+fold. Ridge makes the explosion smaller (for example \$14 million instead of
+\$492 million at degree 4), but it cannot fix it; the extreme values should be
+clipped or log-transformed first.\newline
+
+The decision tree shows the classic pattern. Up to a depth of about 5, both
+errors are high (underfitting). The validation RMSE is lowest at depth 8
+(about \$65{,}100). After that, the training error goes towards zero
+(\$5{,}500 at depth 20) while the validation error goes up again (about
+\$73{,}000), because the tree starts to memorize single districts
+(overfitting).
+
+
+\subsubsection*{(d) Regularization strength, shrinkage and correlated predictors}
+
+I tuned the penalty strength $\alpha$ of Ridge and Lasso with 5-fold CV
+(Table~\ref{tab:q3-tuning}). CV chose very small values ($\alpha = 0.794$ for
+Ridge and $0.00046$ for Lasso), so both models are almost the same as OLS
+(Table~\ref{tab:q3-coef}), and Lasso did not set any coefficient to zero. The
+reason is that there are 12{,}384 rows and only 8 features, so OLS is already
+stable and there is not much to fix with a penalty.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Coefficients of the final linear models (USD per 1 std of the predictor). Lasso set 0 of 8 coefficients exactly to zero.}
+\label{tab:q3-coef}
+\begin{tabular}{lrrr}
+\toprule
+Feature & OLS & Ridge ($\alpha=0.794$) & Lasso ($\alpha=4.64\times10^{-4}$) \\
+\midrule
+MedInc     & 86{,}025 & 86{,}022 & 85{,}817 \\
+HouseAge   & 12{,}001 & 12{,}009 & 12{,}037 \\
+AveRooms   & $-28{,}039$ & $-28{,}026$ & $-27{,}581$ \\
+AveBedrms  & 31{,}209 & 31{,}189 & 30{,}743 \\
+Population & $-957$ & $-955$ & $-900$ \\
+AveOccup   & $-2{,}616$ & $-2{,}617$ & $-2{,}582$ \\
+Latitude   & $-88{,}821$ & $-88{,}739$ & $-88{,}277$ \\
+Longitude  & $-86{,}191$ & $-86{,}107$ & $-85{,}620$ \\
+\midrule
+Sum of $|$coef.$|$ & 335{,}859 & 335{,}664 & 333{,}556 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/q3_coef_paths.png}
+\caption{Coefficient paths for Ridge (left) and Lasso (right). The dashed line marks the $\alpha$ chosen by cross-validation.}
+\label{fig:q3-paths}
+\end{figure}
+
+The coefficient paths (Figure~\ref{fig:q3-paths}) show the difference between
+the two penalties when $\alpha$ is larger. With Ridge, all coefficients
+become smaller slowly and together, but none of them becomes exactly zero
+(shrinkage). With Lasso, the coefficients become zero one by one (sparsity):
+Population is removed first, then AveRooms, AveOccup and AveBedrms, then
+Longitude and Latitude, then HouseAge, and MedInc, the most important
+feature, is removed last. For the correlated pair Latitude/Longitude, Lasso
+removes Longitude first and keeps Latitude a bit longer, so it tends to keep
+only one feature from a correlated group.\newline
+
+Correlated features also make the coefficients hard to interpret. AveRooms
+has a positive correlation with the target (0.179) but a negative coefficient
+($-\$28{,}039$), and AveBedrms has a negative correlation ($-0.061$) but a
+positive coefficient (+\$31{,}209). The two coefficients balance each other,
+so they should not be interpreted one by one.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Standard deviation of each coefficient over 200 subsamples of 300 training rows (USD per 1 std of the predictor).
+Correlated pairs: AveRooms/AveBedrms and Latitude/Longitude.}
+\label{tab:q3-stab}
+\begin{tabular}{lrrr}
+\toprule
+Feature & OLS & Ridge ($\alpha=10$) & Lasso ($\alpha=4.64\times10^{-4}$) \\
+\midrule
+MedInc     & 9{,}322 & 7{,}220 & 9{,}299 \\
+HouseAge   & 5{,}064 & 4{,}738 & 5{,}055 \\
+AveRooms   & 17{,}168 & 9{,}910 & 16{,}932 \\
+AveBedrms  & 16{,}838 & 9{,}048 & 16{,}550 \\
+Population & 3{,}931 & 3{,}690 & 3{,}898 \\
+AveOccup   & 8{,}565 & 8{,}220 & 8{,}562 \\
+Latitude   & 12{,}826 & 7{,}421 & 12{,}794 \\
+Longitude  & 12{,}642 & 7{,}521 & 12{,}617 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/q3_corr_stability.png}
+\caption{Latitude versus Longitude coefficient over 200 subsamples for OLS, Ridge and Lasso.}
+\label{fig:q3-stab}
+\end{figure}
+
+To see the effect on stability, I fitted the models on 200 random subsamples
+of 300 rows (Table~\ref{tab:q3-stab}, Figure~\ref{fig:q3-stab}). In OLS, the
+coefficients of correlated features change much more (about \$17{,}000 for
+AveRooms and AveBedrms and \$13{,}000 for Latitude and Longitude) than those
+of the other features (between about \$3{,}900 and \$9{,}300), because the
+model can share the same information between the two features in different
+ways. Ridge ($\alpha = 10$) almost halves this variation for the correlated
+features (a drop of about 40\%), while for the other features it drops only
+by 4--6\%, except MedInc (23\%). However, this stronger penalty also makes
+the coefficients smaller than their real values (more bias).
+
+\subsubsection*{(e) Error metrics, prediction plots and residual analysis}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{MAE and RMSE in USD, $R^2$ unit-free, on the training and validation parts.}
+\label{tab:q3-metrics}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{MAE (USD)} & \multicolumn{2}{c}{RMSE (USD)} & \multicolumn{2}{c}{$R^2$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Model & Train & Val. & Train & Val. & Train & Val. \\
+\midrule
+Dummy (mean)  & 90{,}933 & 92{,}479 & 115{,}092 & 117{,}190 & 0.0000 & $-0.0002$ \\
+OLS           & 52{,}665 & 53{,}333 & 71{,}720 & 72{,}784 & 0.6117 & 0.6142 \\
+Ridge         & 52{,}664 & 53{,}333 & 71{,}720 & 72{,}783 & 0.6117 & 0.6142 \\
+Lasso         & 52{,}666 & 53{,}331 & 71{,}721 & 72{,}768 & 0.6117 & 0.6144 \\
+Decision tree & 33{,}606 & 41{,}711 & 50{,}219 & 61{,}753 & 0.8096 & 0.7223 \\
+Random forest & 12{,}245 & 33{,}186 & 18{,}632 & 49{,}828 & 0.9738 & 0.8192 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:q3-metrics} shows MAE, RMSE (both in US dollars) and $R^2$.
+RMSE is larger than MAE, because it squares the errors and gives more
+weight to large errors. $R^2$ shows how much better a model is than always
+predicting the mean (Dummy, $R^2 = 0$). The random forest is the best model
+on the validation set: MAE \$33{,}186, RMSE \$49{,}828 and $R^2 = 0.819$. Its
+MAE is about 16\% of the mean training value (\$206{,}808). The linear models
+reach only $R^2 = 0.614$, and their training and validation errors are almost
+the same, which means high bias (underfitting), as in (c). The random forest
+has a big gap between training and validation (training $R^2 = 0.974$), so
+it memorizes the training data a lot, but it is still the best on the
+validation set.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/q3_pred_resid.png}
+\caption{Validation set. Top: predicted versus actual value (dashed line: perfect prediction). Bottom: residual (actual $-$ predicted) versus predicted value.}
+\label{fig:q3-pred}
+\end{figure}
+
+Figure~\ref{fig:q3-pred} shows three patterns. First, the districts at the
+cap form a vertical line at \$500{,}000 in the predicted-vs-actual plots and
+a diagonal line in the residual plots; this comes from the capped data, not
+from the models. Second, the linear models make impossible predictions: OLS
+predicts negative values for 16 validation districts and values above
+\$500{,}000 for 47 districts. Third, the errors get larger for expensive
+districts. Table~\ref{tab:q3-bins} shows that the random forest predicts too
+high for cheap districts (mean residual $-\$21{,}735$ below \$100k) and too
+low for expensive districts (+\$79{,}463 between \$400k and \$500k), so it
+pulls its predictions towards the mean.\newline
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{The ten largest absolute validation residuals of the random forest (residual = actual $-$ predicted, USD). ``At cap'' means the actual value is the censored maximum.
+Other predictors of these rows are in \texttt{results/q3\_large\_residuals.csv}.}
+\label{tab:q3-resid}
+\begin{tabular}{rrrrrrrrl}
+\toprule
+Row & MedInc & HouseAge & AveRooms & Population & Actual & Predicted & Residual & At cap \\
+\midrule
+89    & 1.24 & 52 & 2.93   & 396  & 500{,}001 & 124{,}792 & 375{,}209 & yes \\
+1914  & 1.88 & 33 & 141.91 & 30   & 500{,}001 & 168{,}012 & 331{,}989 & yes \\
+489   & 3.04 & 48 & 4.69   & 1656 & 489{,}600 & 160{,}143 & 329{,}457 & no \\
+16556 & 3.73 & 6  & 4.58   & 69   & 475{,}000 & 168{,}761 & 306{,}239 & no \\
+15705 & 2.66 & 52 & 3.12   & 1202 & 87{,}500  & 377{,}487 & $-289{,}987$ & no \\
+20443 & 3.34 & 50 & 5.34   & 130  & 500{,}001 & 210{,}189 & 289{,}812 & yes \\
+1633  & 2.44 & 20 & 6.33   & 31   & 475{,}000 & 205{,}728 & 269{,}271 & no \\
+6452  & 3.55 & 20 & 6.14   & 2302 & 476{,}700 & 225{,}949 & 250{,}751 & no \\
+61    & 6.12 & 49 & 5.87   & 86   & 75{,}000  & 322{,}907 & $-247{,}907$ & no \\
+10758 & 5.43 & 4  & 5.07   & 1326 & 500{,}001 & 252{,}198 & 247{,}803 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Random-forest residuals by true value range (validation, USD). Positive mean residual means under-prediction.}
+\label{tab:q3-bins}
+\begin{tabular}{lrrr}
+\toprule
+True value range & $n$ & Mean residual & MAE \\
+\midrule
+$<$ \$100k      & 731  & $-21{,}735$ & 23{,}153 \\
+\$100--200k     & 1643 & $-14{,}941$ & 24{,}941 \\
+\$200--300k     & 965  & $-805$      & 33{,}100 \\
+\$300--400k     & 414  & 24{,}708    & 48{,}088 \\
+\$400--500k     & 164  & 79{,}463    & 84{,}596 \\
+at cap (\$500k) & 211  & 63{,}344    & 63{,}344 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+I studied the ten largest validation residuals of the random forest
+(Table~\ref{tab:q3-resid}). They fall into four groups:
+\begin{enumerate}
+\item Capped target (rows 89, 1914, 20443, 10758): the real value is above
+\$500{,}000 but unknown, so the model cannot predict it. Row 1914 is also
+strange, with 141.9 rooms per household and only 30 people.
+\item Very small districts (rows 16556 and 1633, with 69 and 31 people): the
+median value comes from very few houses, so it is noisy.
+\item Low values in expensive areas (rows 15705 and 61, both in the San
+Francisco Bay Area): the model predicts high values because of the location,
+but the real values are very low. These may be special housing or data
+errors.
+\item Expensive districts with only medium income (rows 489 and 6452, median
+income 3.04 and 3.55, below the training mean of 3.87): the model predicts
+too low, like the general pattern in Table~\ref{tab:q3-bins}.
+\end{enumerate}
+Groups 1 and 3 are limits of the data, so a better model cannot fix them. The
+other errors could be reduced. I would try (1) predicting the logarithm of
+the target, (2) clipping predictions to the range of the data
+(\$15{,}000--\$500{,}000), (3) clipping or log-transforming extreme features
+such as AveOccup and AveRooms, and (4) adding location features such as the
+distance to big cities. Each change can be tested with the validation RMSE
+and MAE, without using the test set.

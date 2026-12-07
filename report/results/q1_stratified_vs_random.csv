@@ -1,0 +1,5 @@
+dataset,method,mean,std,max
+full,random,0.00828,0.00629,0.03075
+full,stratified,0.00013,0.0,0.00013
+rare,random,0.01335,0.00934,0.0425
+rare,stratified,0.005,0.0,0.005

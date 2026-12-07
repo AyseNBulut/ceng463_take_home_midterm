@@ -1,0 +1,330 @@
+\subsection{Dataset and audit (Q1a)}
+\label{sec:q1-dataset}
+
+
+I used the Adult Income dataset, extracted from the 1994 US Census, in which
+each row represents one person. The target is binary: whether the person earns
+more than \$50K per year ($>$50K, positive class) or not ($\leq$50K). I chose
+this dataset because it is a real dataset that combines numeric and categorical
+features, contains missing values and has imbalanced classes, which makes it a
+realistic binary classification problem.\newline
+
+The original dataset has 14 features: 6 numeric (age, fnlwgt, education-num,
+capital-gain, capital-loss, hours-per-week) and 8 categorical (workclass,
+education, marital-status, occupation, relationship, race, sex,
+native-country). I removed two of them. \texttt{fnlwgt} is a Census sampling
+weight, not a property of the person, and its mean is almost the same in both
+classes (191{,}435 vs.\ 187{,}680), so it has little predictive value.
+\texttt{education} carries exactly the same information as
+\texttt{education-num} (each category maps to a single number), so keeping
+both would be redundant. As a result, 12 features remain (5 numeric and 7
+categorical), as summarized in Table~\ref{tab:dataset}.
+
+
+\begin{table}[H]
+\centering
+\caption{Dataset summary (Adult Income, OpenML version 2).}
+\label{tab:dataset}
+\begin{tabular}{lrr}
+\toprule
+ & Full data & Subsample used \\
+\midrule
+Rows & 48{,}842 & 8{,}000 \\
+Features (after dropping) & 14 & 12 \\
+Positive class ($>$50K) share & 0.2393 & 0.2392 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+The original dataset contains 48{,}842 rows. I drew a stratified subsample of
+8{,}000 rows (seed 42), because tuning several models and ensembles with
+cross-validation on the full data would take too much computation time.
+Stratification kept the positive-class share almost unchanged (0.2393 in the
+full data vs.\ 0.2392 in the subsample).
+
+
+\begin{table}[H]
+\centering
+\caption{Dataset audit table.}
+\label{tab:audit}
+\small
+\input{results/q1_audit_table.tex}
+\end{table}
+
+
+Table~\ref{tab:audit} summarizes the audit. The data is imbalanced: 6{,}086
+rows (76\%) earn $\leq$50K and 1{,}914 rows (24\%) earn $>$50K, so even a
+majority-class baseline would reach about 76\% accuracy. Missing values occur
+in workclass (407, 5.09\%), occupation (411, 5.14\%) and native-country (144,
+1.80\%). Every row with a missing workclass also has a missing occupation, so
+these values are missing together rather than at random. The four extra
+missing occupation values all belong to people with
+\texttt{workclass = Never-worked}, for whom an occupation is not expected. I
+did not delete these rows: missing categorical values are treated as a
+separate \texttt{"Missing"} category, so the model can use the missingness
+itself as information.\newline
+
+The raw data contains no exact duplicates, because \texttt{fnlwgt} is almost
+unique per row. After removing \texttt{fnlwgt} and \texttt{education},
+however, 339 rows are identical on the kept features. These are most likely
+different people with the same profile rather than errors, but as a result
+5.31\% of the validation rows also appear in the training set.\newline
+
+The capital-gain and capital-loss features are highly skewed: 91.9\% and
+95.2\% of their values are zero, respectively. The maximum capital-gain value,
+99{,}999, is most likely a top-coding value rather than a real amount, and all
+39 rows with this value belong to the $>$50K class, so this value almost
+directly reveals the label.\newline
+
+Finally, the data contains sensitive attributes such as race, sex and
+native-country, and a model trained on them may reproduce historical biases. I
+kept them, because this study focuses on predictive performance and a fairness
+analysis is outside its scope; I note this as a limitation. Removing
+\texttt{sex} alone would not be enough anyway, because \texttt{relationship}
+acts as a proxy for it: every ``Husband'' is male and every ``Wife'' is female.
+
+
+\subsection{Partitioning (Q1b)}
+\label{sec:q1-split}
+\begin{table}[H]
+\centering
+\caption{Stratified 60/20/20 partition (seed 42).}
+\label{tab:split}
+\begin{tabular}{lrr}
+\toprule
+Split & Rows & Positive share \\
+\midrule
+Train & 4{,}800 & 0.2392 \\
+Validation & 1{,}600 & 0.2394 \\
+Test & 1{,}600 & 0.2394 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+The data was split before any transformation was fitted, into 60\% training,
+20\% validation and 20\% test sets, using stratification and seed 42. The
+split was done in two steps: first, 20\% of the whole data was set aside as
+the test set; then, 25\% of the remaining data was used as the validation
+set. Thanks to stratification, the positive-class share is almost identical
+in all three sets (0.2392, 0.2394 and 0.2394; Table~\ref{tab:split}). The
+training set (4{,}800 rows) is used to fit the models, and the
+hyperparameters are tuned with 5-fold stratified cross-validation inside the
+training set. The validation set (1{,}600 rows) is used for model
+comparison, error analysis, robustness tests and bootstrap analysis. The
+test set (1{,}600 rows) is used only once, at the end. Since tuning was done
+with cross-validation, the validation set was not used to choose
+hyperparameters, so the final model comparison on it is not optimistically
+biased. With about 383 positive rows, 1{,}600 rows are enough for a
+reasonably stable estimate of the metrics.
+
+
+\begin{table}[H]
+\centering
+\caption{Absolute deviation of the test-set positive share from the overall
+share over 200 seeds (20\% test split).}
+\label{tab:strat-vs-random}
+\begin{tabular}{llrrr}
+\toprule
+Setting & Method & Mean & Std & Max \\
+\midrule
+Full data ($n=8000$) & Random & 0.00828 & 0.00629 & 0.03075 \\
+ & Stratified & 0.00013 & 0.00000 & 0.00013 \\
+Rare class (2\%, $n=400$) & Random & 0.01335 & 0.00934 & 0.04250 \\
+ & Stratified & 0.00500 & 0.00000 & 0.00500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{results/q1_stratified_vs_random.png}
+\caption{Class-proportion deviation, stratified vs.\ random splitting.}
+\label{fig:strat-vs-random}
+\end{figure}
+
+To compare stratified and random splitting, I split the data with 200
+different seeds (20\% test) and measured the absolute deviation of the
+test-set positive share from the overall share
+(Table~\ref{tab:strat-vs-random}, Figure~\ref{fig:strat-vs-random}). On the
+full data, random splitting gave a mean deviation of 0.00828 and a worst
+case of 0.03075, which means that the test set could contain about 21\% or
+27\% positives instead of 23.9\%. Stratified splitting gave a deviation of
+0.00013 for every seed, which is almost zero. It is not exactly zero because
+the test set should contain $1{,}914 \times 0.2 = 382.8$ positives, which
+must be rounded to 383; its standard deviation is zero because the number of
+positives is the same for every seed, even though the selected rows are different.\newline
+
+To test a rare case, I built a small rare-class dataset with 8 positives
+out of 400 rows (2\%). Here random splitting gave a mean deviation of 0.01335,
+which is about 67\% of the 2\% positive share, and in 18\% of the seeds the
+test set contained no positive rows at all. In such a split, recall,
+precision and PR-AUC for the positive class cannot be computed, so the model
+cannot be evaluated properly. Stratified splitting
+always placed 2 positives in the 80-row test set (the expected 1.6 rounded to
+2), giving a deviation of 0.005.\newline
+
+As a result, random splitting is risky when the dataset is small or a class
+is rare, because the deviation grows and the rare class may not appear in
+the test set at all; when the data is large and balanced, random splitting
+may be sufficient. Stratification also has limits. First, when there are
+very few examples, rounding still leaves a deviation, and a class with fewer
+examples than the number of folds cannot be divided across all folds.
+Second, stratification balances only the label: if the data contains groups
+or identical rows, the same profile can still appear in both training and
+validation sets. In our data, 5.31\% of the validation rows also appear in
+the training set. Third, for time-dependent data, a random or stratified split can
+place future examples in the training set, so a time-based split is
+required.
+
+
+\subsection{Leakage-safe preprocessing (Q1c)}
+\label{sec:q1-preproc}
+
+
+All preprocessing steps are placed in a scikit-learn Pipeline with a
+ColumnTransformer, so they are fitted on training data only. During
+cross-validation, the whole pipeline is refitted inside each training fold,
+and the validation and test sets are only transformed, never used for
+fitting.\newline
+
+For the numeric features, missing values are filled with the median, which is
+more robust than the mean for problematic features such as capital-gain. The
+numeric features have no missing values in our data, but the this way
+protects the pipeline against missing values in new data. The features are
+then standardized because their ranges are very different (e.g., age vs.\
+capital-gain) so that they do not cause problems for models like kNN. For the
+categorical features, missing values are replaced by a separate ``Missing''
+category, and the features are one-hot encoded to be able to avoid imposing a
+false order on the categories, which integer codes would do. The encoder uses
+handle\_unknown=``ignore'', so a category that never appeared in the training
+data is encoded as all zeros instead of causing an error. After
+preprocessing, the 12 input features become 90 columns. The dataset has no
+text features after preprocessing. \newline
+
+I verified that the pipeline is leakage-safe. The means learned by the scaler
+are exactly the training-set means, not the full-data means. An artificial
+unseen occupation (``Brand-new-job'') was transformed without an error, and
+no missing values remained after preprocessing.
+
+
+\begin{table}[H]
+\centering
+\caption{Preprocessing relevance by model family}
+\label{tab:model-families}
+\small
+\begin{tabular}{p{3.2cm}p{2.6cm}p{2.6cm}p{4.2cm}}
+\toprule
+Model family & Scaling needed? & One-hot needed? & Reason \\
+\midrule
+Logistic regression & Yes (standard) & One-hot & Coefficients and the L2 penalty depend on feature scale; integer codes would impose a false order. \\
+Naive Bayes & No & One-hot + 5 quantile bins & The model expects binary features. \\
+$k$-NN & Yes (standard) & One-hot & Distances would otherwise be dominated by wide-range features such as capital-gain. \\
+Decision tree / RF / boosting & No & One-hot & Threshold splits do not change under rescaling; one-hot is used only because scikit-learn needs numeric input. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+Table 5 summarizes which transformations each model family needs. Linear models
+and k-NN are sensitive to feature scale, so they use standardized inputs.
+Tree-based models only compare a feature to a threshold, so scaling does not
+change their splits, and they use unscaled inputs. Bernoulli Naive Bayes
+expects binary features, so its numeric features are cut into five quantile
+bins learned on the training data and then one-hot encoded.
+
+
+\subsection{Controlled leakage demonstration (Q1d)}
+
+\label{sec:q1-leakage}
+
+To show how leakage affects evaluation results, I compared a valid pipeline
+with a deliberately invalid procedure in three experiments
+(Table~\ref{tab:leakage}). The invalid procedures are labeled
+\textbf{INVALID} and are used only for this demonstration. All experiments use
+the training set only, with 5-fold stratified cross-validation repeated 4
+times and ROC-AUC as the metric. The scores should only be compared within
+each experiment, because the experiments use different features and sample
+sizes.
+
+
+\begin{table}[H]
+\centering
+\caption{ROC-AUC under valid and deliberately \textbf{invalid} procedures
+(5-fold CV repeated 4 times; mean $\pm$ std over 20 scores).}
+\label{tab:leakage}
+\begin{tabular}{llcc}
+\toprule
+Experiment & Procedure & Mean AUC & Std \\
+\midrule
+A (500 noise features, $n=300$) & Valid: selection inside CV & 0.5152 & 0.1005 \\
+ & \textbf{INVALID}: selection on all rows & 0.7891 & 0.0619 \\
+B (numeric features) & Valid: scaler inside CV & 0.8364 & 0.0130 \\
+ & \textbf{INVALID}: scaler on all rows & 0.8364 & 0.0130 \\
+C (all features) & Valid: honest features & 0.8985 & 0.0088 \\
+ & \textbf{INVALID}: target-derived feature & 0.9975 & 0.0007 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\textbf{Experiment A (feature selection outside CV).} I generated 500 noise
+features for 300 training rows, so the features contain no information about
+the label. When the 20 best features are selected inside each training fold,
+the AUC is 0.515, which is close to random guessing, as expected. When the
+selection is done once on all rows before cross-validation (INVALID), the AUC
+rises to 0.789. Among 500 noise features, some correlate with the labels of
+these 300 rows purely by chance, and the selection step uses the labels of
+the validation folds to find them. Cross-validation then rewards this chance
+correlation, which would not exist in new data, so the improvement of 0.27 is
+entirely fake.\newline
+
+\textbf{Experiment B (scaling outside CV).} Fitting the scaler on all training
+rows before cross-validation (INVALID) gave exactly the same AUC as the valid
+pipeline (0.8364). The scaler does not use the labels, and with 4{,}800 rows
+the means and standard deviations of a fold are almost the same as those of
+the full training set. This shows that the effect of leakage depends on
+whether the step uses the labels and on the sample size. However, the
+procedure is still invalid; the lack of a difference here does not mean that
+it is safe in general. \newline
+
+\textbf{Experiment C (target-derived feature).} Adding a feature built from
+the label plus random noise (INVALID) increased the AUC from 0.8985 to
+0.9975. Such a feature cannot exist at prediction time, because the label is
+exactly what we are trying to predict. In real data, a similar problem occurs
+when a feature is created after the outcome is known. A near-perfect score
+should therefore be treated as a warning sign and not a success.\newline
+
+\subsection{Failure modes that invalidate results (Q1e)}
+\label{sec:q1-failure}
+
+The dataset audit is summarized in Table~\ref{tab:audit}, and the full
+experimental protocol is shown in Figure~\ref{fig:protocol}. Even if the code
+runs without errors, the following failure modes could make the reported
+results invalid:
+
+\begin{enumerate}
+\item \textbf{First, a supervised step outside the cross-validation loop.}
+If feature selection or any step that uses the labels is fitted on all rows,
+the validation folds influence the model. Experiment A showed that this alone
+raised the AUC from 0.515 to 0.789 using only noise features.
+
+\item \textbf{Second, identical rows in the training and validation sets.}
+In our data, 5.31\% of the validation rows also appear in the training set on
+the kept features. For these rows the model can rely on memorization, so the
+validation score can be optimistically high.
+
+\item \textbf{Third, using the test set during tuning or model selection.}
+If test results influence any decision, the test set becomes another
+validation set and the final score is biased. To prevent this, the test
+evaluation is protected by (\texttt{RUN\_FINAL\_TEST}) which is a marker file
+prevents a second evaluation, and the selected model and selection rules are
+saved before the test is run.
+
+\item \textbf{Finally, trusting a single split or a small sample.}
+A result from one random split can depend on luck: random splitting changed
+the test-set positive share by up to 0.031, and in Experiment A the AUC
+varied with a standard deviation of 0.10 across folds. Repeated
+cross-validation and uncertainty estimates reduce this risk.
+\end{enumerate}

@@ -1,0 +1,5 @@
+model,cv_rmse_usd,best_params,note
+Ridge,71837.1,{'model__alpha': np.float64(0.7943282347242822)},
+Lasso,71836.4,{'model__alpha': np.float64(0.00046415888336127773)},
+DecisionTree,61492.9,"{'max_depth': None, 'min_samples_leaf': 20}",
+RandomForest,50863.1,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1}",

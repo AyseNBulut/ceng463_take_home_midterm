@@ -1,0 +1,75 @@
+\subsubsection*{(e) Frozen configuration and final test evaluation}
+
+Before using the test set, I saved all decisions in
+\texttt{results/q5\_frozen\_config.json}: the five candidates, their
+hyperparameters (Table~\ref{tab:q5-frozen}), the weights and the selection
+rule (the model with the highest weighted score wins). According to this
+rule, the selected model is the \textbf{Decision Tree}. (This file was later
+overwritten by a re-run of the notebook, but none of the decisions changed;
+see the reproducibility appendix.)
+
+After that, I used the test set only once. All five frozen candidates, trained
+only on the training set, were evaluated on the 1{,}600 test rows with a
+threshold of 0.5. The confidence intervals were computed with the same
+bootstrap as in Q5c ($B = 2{,}000$, sampling unit = one test example). The
+results are shown in Table~\ref{tab:q5-test} and Figure~\ref{fig:q5-conf}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Final test results (1{,}600 test rows). Recall and precision refer to the class $>$50K. The selected model is in bold.}
+\label{tab:q5-test}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Accuracy & Macro-F1 & Macro-F1 95\% CI & ROC-AUC & Recall ($>$50K) & Precision ($>$50K) \\
+\midrule
+Logistic regression  & 0.8000 & 0.7625 & [0.7394, 0.7855] & 0.9002 & 0.8407 & 0.5542 \\
+Gaussian naive Bayes & 0.7850 & 0.7422 & [0.7196, 0.7649] & 0.8812 & 0.7885 & 0.5345 \\
+\textbf{Decision tree} & \textbf{0.8462} & \textbf{0.7765} & [0.7509, 0.8011] & 0.8891 & 0.6005 & 0.7121 \\
+Random forest        & 0.8569 & 0.7887 & [0.7633, 0.8133] & 0.9120 & 0.6031 & 0.7500 \\
+Gradient boosting    & 0.8606 & 0.7942 & [0.7686, 0.8183] & 0.9206 & 0.6110 & 0.7597 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/q5_test_confusion.png}
+\caption{Test-set confusion matrices of the five frozen candidates.}
+\label{fig:q5-conf}
+\end{figure}
+
+The selected Decision Tree reached a test Macro-F1 of 0.7765 (95\% CI
+[0.7509, 0.8011]) and an accuracy of 0.8462. It was not the best model on the
+test set: Gradient Boosting had the highest Macro-F1 (0.7942) and ROC-AUC
+(0.9206), and Random Forest was second (0.7887). I did not change my choice
+after seeing these results, because the selection rule was fixed before the
+test. Choosing the winner by test results would turn the test set into
+another validation set. The test results also agree with the earlier
+results: the ranking of the models is the same as in cross-validation, and
+the test scores are close to the validation scores (within about 0.013). So
+the models did not overfit the validation set.
+
+\paragraph{Limitations and threats to validity.}
+The study has several limitations:
+\begin{itemize}
+\item Only one dataset and one train/validation/test split were used, and
+the data is an 8{,}000-row subsample of the original 48{,}842 rows. Another
+split or the full data could give slightly different results.
+\item The test set is small (1{,}600 rows), so the confidence intervals are
+about $\pm 0.025$ wide.
+\item The CV scores are a bit optimistic, because the hyperparameters were
+tuned on the same training data (Q5a). Some selected values were also at the
+edge of their grids (Q2b, Q4a).
+\item The models were not retrained on training plus validation data, so
+they were trained on less data than possible.
+\item The robustness study tested only one type of corruption.
+\item The interpretability and simplicity scores and the weights are my own
+choices, and the timings depend on the machine.
+\item The decision threshold was fixed at 0.5 for all models.
+\item Some identical rows appear in both the training and the evaluation
+sets (Q1), which can make all results slightly optimistic.
+\item Notebook 07 was run again after the test, which changed the timestamp
+of the frozen configuration and some timing-based numbers in the saved files,
+but not the selected model (reproducibility appendix).
+\end{itemize}

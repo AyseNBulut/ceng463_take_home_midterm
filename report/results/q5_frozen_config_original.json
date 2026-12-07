@@ -1,0 +1,45 @@
+{
+  "frozen_at": "2026-12-05T16:01:35",
+  "seed": 42,
+  "candidates": [
+    "LogReg",
+    "NaiveBayes_Gaussian",
+    "DecisionTree",
+    "RandomForest",
+    "GradientBoosting"
+  ],
+  "hyperparameters": {
+    "LogReg": {
+      "clf__C": 0.1,
+      "clf__class_weight": "balanced"
+    },
+    "NaiveBayes_Gaussian": {
+      "clf__var_smoothing": 1e-09
+    },
+    "DecisionTree": {
+      "clf__ccp_alpha": 0.0,
+      "clf__criterion": "entropy",
+      "clf__max_depth": 8,
+      "clf__min_samples_leaf": 5
+    },
+    "RandomForest": {
+      "clf__max_depth": 10,
+      "clf__max_features": 0.6,
+      "clf__n_estimators": 300
+    },
+    "GradientBoosting": {
+      "clf__learning_rate": 0.1,
+      "clf__max_depth": 3,
+      "clf__n_estimators": 200
+    }
+  },
+  "selection_rule": "highest weighted multi-criteria score (weights below)",
+  "weights": {
+    "performance": 0.4,
+    "robustness": 0.2,
+    "interpretability": 0.15,
+    "cost": 0.15,
+    "simplicity": 0.1
+  },
+  "selected_model": "DecisionTree"
+}

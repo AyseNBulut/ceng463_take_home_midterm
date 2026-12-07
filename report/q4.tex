@@ -1,0 +1,298 @@
+\subsection{Trees and ensembles: protocol and tuning (Q4a)}
+\label{sec:q4-tuning}
+I trained a Decision Tree, a Random Forest, an AdaBoost and a Gradient
+Boosting classifier on the same classification task and split as in Q2. To
+keep the comparison fair, I used the same 5-fold stratified cross-validation
+folds (seed 42) and the same selection metric (Macro-F1) on the training set
+only, and the test set was not used. Tree-based models do not need scaling,
+so they use the unscaled preprocessing pipeline with one-hot encoded
+categorical features as in Q2. AdaBoost uses its default base learner, a
+decision stump. As a reference, I included Logistic Regression, the strongest
+non-tree model of Q2 by cross-validated Macro-F1. The search spaces, the
+selected values and the CV scores are given in Table~\ref{tab:q4-tuning}.
+
+\begin{table}[H]
+\centering
+\caption{Search spaces, selected hyperparameters and 5-fold CV Macro-F1 (training set only).}
+\label{tab:q4-tuning}
+\small
+\begin{tabular}{p{2.4cm}p{6.4cm}p{3.0cm}r}
+\toprule
+Model & Search space & Selected & CV Macro-F1 \\
+\midrule
+Decision tree & criterion $\in\{$gini, entropy$\}$; max depth $\in\{3,5,8,12,\mathrm{None}\}$; min.\ samples per leaf $\in\{1,5,20,50\}$; cost-complexity $\alpha\in\{0,0.0005,0.001,0.005\}$ & entropy, depth 8, leaf 5, $\alpha=0$ & 0.7742 \\
+Random forest & trees $\in\{100,300\}$; max depth $\in\{5,10,20,\mathrm{None}\}$; max features $\in\{\sqrt{p},0.3,0.6\}$ & 300 trees, depth 10, max.\ features 0.6 & 0.7809 \\
+AdaBoost & estimators $\in\{50,100,200,400\}$; learning rate $\in\{0.05,0.1,0.5,1.0\}$ & 400 estimators, rate 1.0 & 0.7766 \\
+Gradient boosting & estimators $\in\{100,200,400\}$; learning rate $\in\{0.05,0.1,0.3\}$; max depth $\in\{2,3\}$ & 200 estimators, rate 0.1, depth 3 & 0.7851 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Some of the selected values lie at the edge of their grids: 400 estimators
+and learning rate 1.0 for AdaBoost, 300 trees and max features 0.6 for Random
+Forest, depth 3 for Gradient Boosting and $\alpha = 0$ (no pruning) for the
+Decision Tree. For most of these, this is not a problem: the Random Forest
+score stays the same after about 100 trees and is almost the same for max
+features between 0.4 and 1.0. For AdaBoost, however, the validation curve is
+still slowly increasing at the end, so more estimators might give a small
+improvement. I report this as a limitation.
+
+\subsection{Single decision tree (Q4b)}
+\label{sec:q4-tree}
+\begin{table}[H]
+\centering
+\caption{Gini vs.\ entropy: CV Macro-F1 over the whole decision-tree grid.}
+\label{tab:q4-criterion}
+\begin{tabular}{lrr}
+\toprule
+Criterion & Best & Mean over grid \\
+\midrule
+Entropy & 0.7742 & 0.7581 \\
+Gini & 0.7684 & 0.7558 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:q4-criterion} compares the two split criteria over the whole
+decision-tree. The best entropy tree reached a CV Macro-F1 of 0.7742 and the
+best Gini tree 0.7684. This difference of 0.006 is smaller than the
+fold-to-fold standard deviation of the best configurations (about
+0.016--0.018), so the data does not show that one criteria is really better;
+in practice the two criteria usually produce very similar splits. The
+selected tree uses entropy, a maximum depth of 8, at least 5 samples per leaf
+and no cost-complexity pruning ($\alpha = 0$). Since depth and leaf size
+already limit the tree, extra pruning did not help.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{results/q4_small_tree.png}
+\caption{Small decision tree (entropy, depth 3, at least 20 samples per leaf) fitted on the training set, used only for interpretation.}
+\label{fig:q4-small-tree}
+\end{figure}
+
+To analyze the model, I fitted a small tree (entropy, depth 3, at least 20
+samples per leaf) on the training set (Figure~\ref{fig:q4-small-tree}). In
+this tree, a condition such as \texttt{Married-civ-spouse <= 0.5} means that
+the person is not married, and each leaf shows the number of training rows
+with $\leq$50K and $>$50K. Four decision paths are especially informative:
+
+\begin{enumerate}
+\item Not married, capital-gain $\leq$ 7{,}055 and education-num $\leq$ 12
+(below a bachelor's degree): 2{,}017 vs.\ 41 rows, so 98\% earn $\leq$50K.
+This is the largest leaf, and it is almost pure.
+\item Not married and capital-gain $>$ 7{,}055: 55 of the 57 rows earn
+$>$50K. A large capital gain indicates high income even for unmarried
+people. The tree splits this group further by sex, but both leaves predict
+$>$50K, so this split only increases purity and does not change the
+prediction.
+\item Married, capital-gain $\leq$ 5{,}095 and education-num $>$ 10
+(associate degree or higher): 278 vs.\ 436 rows, so the leaf predicts
+$>$50K but is only 61\% pure. This is an uncertain region: 10 of the 20
+Logistic Regression errors examined in Q2e fall into it (married people with
+higher education who earn $\leq$50K).
+\item Married, capital-gain $>$ 5{,}095 and age $\leq$ 61: all 151 rows
+earn $>$50K.
+\end{enumerate}
+
+These paths also explain one advantage of trees over the linear model. The
+tree learned a threshold for capital-gain at around 5{,}000--7{,}000, so
+small gains do not affect the prediction, while Logistic Regression treated
+the small gains of 2{,}400--5{,}000 as evidence of high income.
+
+\subsection{Random forest (Q4c)}
+\label{sec:q4-rf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{results/q4_rf_curves.png}
+\caption{Random forest: training vs.\ 5-fold CV Macro-F1 when varying the number of trees, the maximum depth and the maximum number of features (other settings fixed at the selected values; shaded band: $\pm1$ std over folds).}
+\label{fig:q4-rf}
+\end{figure}
+
+Figure~\ref{fig:q4-rf} shows the training and cross-validated Macro-F1 of the
+Random Forest when one parameter is varied and the others are fixed at
+selected values. \newline
+
+Increasing the number of trees raised the CV score from 0.772 with 10 trees
+to about 0.780 with 100 trees, after which the curve is flat, while the
+training score stayed around 0.86. More trees do not cause overfitting; they
+only reduce the variance of the averaged prediction, and after about 100
+trees, they mainly add computation time. The maximum depth shows the
+bias--variance trade-off most clearly. With depth 2, training and CV scores
+are both low and close (0.745 vs.\ 0.743), which indicates underfitting. The
+CV score peaks around depth 12 (0.778). With depth 24, the training score
+reaches 0.99 while the CV score drops to 0.757, which indicates overfitting:
+the individual trees start to memorize the training data. For the maximum
+number of features, a very small value (5\% of the features) gives a CV score
+of only 0.71, because each tree sees very few features and cannot learn.
+Between 20\% and 100\% of the features, the curve is almost flat. Using all
+features, which is plain bagging without feature randomization, gives 0.777,
+only slightly lower than the best value (0.778 at 70\%). The selected forest
+has a training Macro-F1 of 0.859 and a CV Macro-F1 of 0.781, so it overfits a
+little bit, but it still generalizes better than the other settings.\newline
+
+These results can be explained by how a random forest reduces variance. A
+single deep tree has high variance: small changes in the training data can
+produce a very different tree. Bagging trains each tree on a bootstrap
+sample, so the trees are different, and averaging their votes reduce their
+individual errors. However, averaging only helps if the trees make different
+errors, not when they are highly correlated and all make the same mistakes.
+Random feature selection reduces this correlation between the trees: when
+only a subset of features is considered at each split, a dominant feature
+such as marital-status cannot be chosen first in every tree. If too few
+features are allowed, each tree becomes too weak, which is what happens at
+5\% of the features. On this dataset, the extra feature randomization gave
+only a small benefit over plain bagging.
+
+\subsection{Boosting (Q4d)}
+\label{sec:q4-boosting}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{results/q4_boosting_curves.png}
+\caption{Gradient boosting (depth 3) and AdaBoost: Macro-F1 on the training set (dashed) and on the validation set (solid) as a function of the number of estimators, for three learning rates. The validation set is used for display only; selection was done by CV.}
+\label{fig:q4-boosting}
+\end{figure}
+
+Figure~\ref{fig:q4-boosting} shows the Macro-F1 of Gradient Boosting (depth
+3) and AdaBoost as a function of the number of estimators for three learning
+rates, on the training set (dashed) and on the validation set (solid). The
+validation set is used only for this display; the hyperparameters were
+selected by cross-validation. \newline
+
+For Gradient Boosting, the learning rate mainly controls the speed of
+learning. With a learning rate of 0.3, the validation score increases quickly
+and peaks at about 100 estimators, but then decreases to 0.785 at 600
+estimators while the training score keeps increasing to 0.93; this is clearly
+overfitting. With 0.1, the peak is reached around 400 estimators and then the
+score decreases slightly, and with 0.05 the curve is still rising at 600
+estimators (0.798). All three learning rates reach a similar peak of about
+0.80, but a smaller learning rate needs more estimators and overfits more
+slowly. AdaBoost learns much more slowly: with a learning rate of 0.1 it
+reaches only 0.752 after 600 estimators, and even with 1.0 the validation
+score is still slowly increasing at 600 estimators (0.776). Its training and
+validation curves stay close (a gap of about 0.01), so it shows almost no
+overfitting. The reason is that its base learner is a decision stump, which
+adds only one split per round and cannot show interactions between features,
+while the depth-3 trees of Gradient Boosting can.\newline
+
+These curves show the main difference between boosting and bagging. Boosting
+builds the ensemble sequentially, and each new learner corrects the errors of
+the current ensemble: AdaBoost increases the weights of misclassified
+examples, and Gradient Boosting fits each new tree to the remaining error.
+This mainly reduces bias, so weak learners such as stumps or shallow trees
+are enough, but adding too many learners can fit noise and cause
+overfitting. In bagging, the learners are trained independently on bootstrap
+samples and then averaged, which mainly reduces variance. The learners are
+usually deep trees, they can be trained in parallel, and adding more trees
+does not cause overfitting, as seen in the Random Forest.
+
+\subsection{Model comparison and feature importance (Q4e)}
+\label{sec:q4-compare}
+\begin{table}[H]
+\centering
+\caption{Validation comparison ($n=1600$, threshold 0.5), single-thread fit time on the training set and prediction time per 1000 rows (median of 5 runs).}
+\label{tab:q4-compare}
+\footnotesize
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & CV F1 & Train F1 & Val.\ Acc. & Val.\ F1 & Fit (s) & Pred.\ (ms/1000) \\
+\midrule
+Decision tree & 0.7742 & 0.7970 & 0.8375 & 0.7637 & 0.05 & 5.75 \\
+Random forest & 0.7809 & 0.8593 & 0.8494 & 0.7785 & 2.27 & 29.54 \\
+AdaBoost & 0.7766 & 0.7830 & 0.8450 & 0.7684 & 2.06 & 63.00 \\
+Gradient boosting & 0.7851 & 0.8317 & 0.8569 & 0.7900 & 1.42 & 7.25 \\
+Logistic regression (Q2 ref.) & 0.7657 & 0.7705 & 0.8062 & 0.7685 & 0.05 & 4.78 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:q4-compare} compares the tree-based models with the Logistic
+Regression. Gradient Boosting is the best model on every predictive measure:
+it has the highest CV Macro-F1, validation Macro-F1 and validation accuracy,
+as well as the highest ROC-AUC and PR-AUC. Random Forest is second. Logistic
+Regression has the lowest accuracy (0.8062), but this is partly because it
+uses balanced class weights (Q2d), while the tree models were trained without
+class weights; therefore Macro-F1 is the fairer way to compare them. The
+differences between the ensembles are small: their CV Macro-F1 scores differ
+by 0.004--0.009, while the fold-to-fold standard deviation is about 0.018. No
+test results were used in any of these decisions.\newline
+The cost differs much more than the accuracy. The Decision Tree and Logistic
+Regression train in about 0.05 seconds, while the ensembles need 1.4--2.3
+seconds, roughly 40--50 times longer. For prediction, AdaBoost is the slowest
+(63 ms per 1{,}000 rows), because it evaluates all 400 learners, followed by
+Random Forest (30 ms), while Gradient Boosting (7 ms) is almost as fast as a
+single tree. The absolute timings depend on the machine, but the relative
+differences are worth to consider.
+
+\begin{table}[H]
+\centering
+\caption{Built-in (impurity, summed per original feature) and permutation
+importance (validation set, drop in Macro-F1, 10 repeats). B = built-in,
+P = permutation. Logistic regression has no built-in importance.}
+\label{tab:q4-importance}
+\footnotesize
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Gradient boosting} & \multicolumn{2}{c}{Random forest} & \multicolumn{2}{c}{AdaBoost} & LogReg \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-8}
+Feature & B & P & B & P & B & P & P \\
+\midrule
+marital-status & 0.3429 & 0.0843 & 0.2343 & 0.0800 & 0.2202 & 0.0941 & 0.0472 \\
+capital-gain & 0.1974 & 0.0536 & 0.1836 & 0.0545 & 0.2526 & 0.0523 & 0.0158 \\
+education-num & 0.1740 & 0.0401 & 0.1592 & 0.0497 & 0.0972 & 0.0502 & 0.0342 \\
+age & 0.0774 & 0.0393 & 0.0912 & 0.0327 & 0.1610 & 0.0431 & 0.0046 \\
+capital-loss & 0.0617 & 0.0237 & 0.0463 & 0.0146 & 0.1176 & 0.0176 & -0.0004 \\
+occupation & 0.0346 & 0.0220 & 0.0587 & 0.0130 & 0.0434 & 0.0101 & 0.0023 \\
+hours-per-week & 0.0716 & 0.0166 & 0.0742 & 0.0177 & 0.0566 & 0.0167 & 0.0044 \\
+workclass & 0.0141 & 0.0056 & 0.0339 & 0.0008 & 0.0145 & -0.0016 & 0.0041 \\
+relationship & 0.0072 & 0.0041 & 0.0874 & 0.0068 & 0.0167 & -0.0019 & 0.0009 \\
+race & 0.0033 & 0.0038 & 0.0103 & 0.0066 & 0.0127 & 0.0030 & -0.0002 \\
+sex & 0.0005 & 0.0026 & 0.0065 & 0.0017 & 0.0000 & 0.0000 & -0.0018 \\
+native-country & 0.0152 & 0.0001 & 0.0145 & 0.0015 & 0.0074 & 0.0000 & -0.0004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{results/q4_feature_importance.png}
+\caption{Built-in vs.\ permutation importance for gradient boosting. The two scales differ, so compare rankings rather than bar lengths.}
+\label{fig:q4-importance}
+\end{figure}
+
+Table~\ref{tab:q4-importance} and Figure~\ref{fig:q4-importance} compare the
+built-in (impurity-based) importance of Gradient Boosting, summed over the
+one-hot columns of each original feature, with permutation importance
+measured on the validation set as the drop in Macro-F1 over 10 repetitions.
+The two methods agree on the three most important features: marital-status,
+capital-gain and education-num. They disagree more for the less important
+features.
+
+Feature importance can be misleading in several situations, and the results
+contain examples of each:
+
+\begin{enumerate}
+\item Correlated features. In the Random Forest, relationship has a
+built-in importance of 0.087 (fourth place), but a permutation importance of
+only 0.007. Relationship and marital-status carry almost the same
+information, because every ``Husband'' or ``Wife'' is married. When
+relationship is shuffled, the model still gets the same information from
+marital-status, so the score hardly drops. Built-in importance splits the
+credit between the two features not properly, while permutation importance
+can make both look unimportant even though the information they share is
+important.
+\item Built-in importance is computed on the training data and gives higher
+scores to features with many possible split points. In AdaBoost,
+capital-loss has a built-in importance of 0.118 but a permutation importance
+of only 0.018, and age has 0.161 vs.\ 0.043. In Gradient Boosting,
+native-country (40 categories) has a built-in importance of 0.015 but a
+permutation importance of 0.0001. Splits on such features can fit noise in
+the training data without helping on new data, so built-in importance makes
+these features look more important than they really are.
+\item Low importance does not mean that the information is unused. Sex has
+almost zero importance in every model, but relationship is a proxy for sex.
+Saying that the model ignores gender would be wrong.
+\end{enumerate}
+
+Small negative permutation values (e.g., $-0.0018$ for sex in Logistic
+Regression) mean that shuffling the feature slightly improved the score by
+chance, so these features should be treated as unimportant.

@@ -1,0 +1,35 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4.5mm,
+  box/.style={rectangle, draw, rounded corners, align=center,
+              minimum width=5.2cm, minimum height=0.8cm, font=\footnotesize},
+  lock/.style={box, fill=red!10},
+  ok/.style={box, fill=green!10},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[box] (raw) {Raw Adult data (OpenML v2, 48{,}842 rows)};
+\node[box, below=of raw] (sub) {Stratified subsample: 8{,}000 rows, seed 42};
+\node[box, below=of sub] (clean) {Drop exact duplicates, build target $y$,\\drop \texttt{fnlwgt} and \texttt{education}};
+\node[box, below=of clean] (split) {Stratified 60/20/20 split (seed 42)\\\emph{before any fitting}};
+\node[lock, below=9mm of split, xshift=-3.4cm] (test) {Test 20\% (1{,}600 rows)\\\textbf{locked until the end}};
+\node[ok, below=9mm of split, xshift=3.4cm] (trval) {Train 60\% (4{,}800)\\Validation 20\% (1{,}600)};
+\node[box, below=of trval] (pre) {Preprocessing fitted on training data\\only (inside each CV fold)};
+\node[box, below=of pre] (tune) {Model selection and tuning\\(CV / validation only)};
+\node[box, below=of tune] (freeze) {Freeze models and selection rules};
+\node[lock, below=9mm of freeze, xshift=-6.8cm] (final) {Single evaluation on the test set};
+\draw[arr] (raw) -- (sub);
+\draw[arr] (sub) -- (clean);
+\draw[arr] (clean) -- (split);
+\draw[arr] (split.south) -- ++(0,-3mm) -| (test.north);
+\draw[arr] (split.south) -- ++(0,-3mm) -| (trval.north);
+\draw[arr] (trval) -- (pre);
+\draw[arr] (pre) -- (tune);
+\draw[arr] (tune) -- (freeze);
+\draw[arr] (freeze.south) |- (final.east);
+\draw[arr, dashed] (test.south) -- (final.north);
+\end{tikzpicture}
+\caption{Experimental protocol. The test set is separated before any
+transformation is fitted and is used exactly once.}
+\label{fig:protocol}
+\end{figure}

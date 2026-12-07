@@ -1,0 +1,6 @@
+model,cv_macro_f1,best_params,fit_seconds
+Dummy,0.4321,{},0.0
+LogReg,0.7657,"{'clf__C': 0.1, 'clf__class_weight': 'balanced'}",6.6
+NaiveBayes,0.7253,"{'clf__alpha': 0.5, 'pre__num__bins__n_bins': 3}",0.6
+kNN,0.7476,"{'clf__n_neighbors': 51, 'clf__weights': 'uniform'}",0.6
+NaiveBayes_Gaussian,0.7449,{'clf__var_smoothing': 1e-09},0.2

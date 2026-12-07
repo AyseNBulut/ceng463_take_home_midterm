@@ -1,0 +1,286 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{hyperref}
+
+\title{CENG 463 -- Machine Learning\\Take-Home Midterm Report}
+\author{Ayşe Nur Bulut - 310201023}
+\date{December 5, 2026}
+
+\begin{document}
+\maketitle
+
+
+\section{Introduction, research questions, and datasets}
+\label{sec:intro}
+In this report, I study the full machine-learning workflow on two real
+datasets: data preparation and leakage control, classification, regression,
+decision trees and ensembles, and model selection. My main goal is to use a
+correct evaluation protocol and to explain the results, not only to get high
+scores. I treat each exam question as one research question:
+
+\begin{description}
+\item[RQ1 (Q1).] How should the data be split and preprocessed to avoid
+leakage, and how much can leakage change the results?
+\item[RQ2 (Q2).] How do Logistic Regression, Naive Bayes and $k$-NN compare
+on an imbalanced dataset, and how do the representation, the class imbalance
+and the chosen metric affect the results?
+\item[RQ3 (Q3).] How do model complexity and regularization affect the
+prediction of a continuous target?
+\item[RQ4 (Q4).] How do a single decision tree, bagging and boosting compare
+in performance, cost and interpretability?
+\item[RQ5 (Q5).] Which model should be selected when robustness,
+uncertainty, interpretability and cost are considered together with
+performance, and how well does it work on the test set?
+\end{description}
+
+Questions 1, 2, 4 and 5 use the \textbf{Adult Income} dataset (OpenML
+version 2, 48{,}842 rows). The target shows whether a person earns more than
+\$50K per year. I used the same 8{,}000-row stratified subsample and the same
+60/20/20 train/validation/test split in all four questions
+(Table~\ref{tab:dataset}). Question 3 needs a continuous target, so it uses
+the \textbf{California Housing} dataset (20{,}640 districts), where the
+target is the median house value of a district. \newline
+
+All code, notebooks, tables and figures are available at
+\url{https://github.com/AyseNBulut/ceng463_take_home_midterm.git}.
+
+
+\section{Data audit, preprocessing, and leakage controls}
+\label{sec:audit}
+This section covers Question 1 (Adult dataset). The audit of the regression
+dataset is in Question 3 (Section~\ref{sec:q3}).
+\input{q1.tex}
+
+
+\section{Methods and experimental design (Questions 1--5)}
+\label{sec:methods}
+Figure~\ref{fig:protocol} shows the protocol. I split the Adult data once,
+before fitting anything, and I did not touch the test set until the end. All
+preprocessing steps are inside scikit-learn pipelines, so they are fitted
+again on the training part of every cross-validation fold.
+
+\begin{itemize}
+\item \textbf{Q1:} data audit, stratified vs.\ random splitting over 200
+seeds, the leakage-safe preprocessing pipeline and three leakage experiments
+(valid vs.\ invalid procedure).
+\item \textbf{Q2:} Logistic Regression, Bernoulli and Gaussian Naive Bayes,
+$k$-NN and a majority-class baseline, tuned with grid search and CV, then
+compared on the validation set; class weighting and an error analysis of 20
+validation errors.
+\item \textbf{Q3:} Dummy, OLS, Ridge, Lasso, decision-tree and random-forest
+regressors on California Housing; complexity curves, coefficient paths,
+coefficient stability and residual analysis.
+\item \textbf{Q4:} decision tree, random forest, AdaBoost and gradient
+boosting with the same folds and metric as Q2; complexity parameters and
+feature importance.
+\item \textbf{Q5:} five frozen candidates compared with repeated CV, a noise
+robustness study and paired bootstrap; model selection with a weighted score
+and one final evaluation on the test set.
+\end{itemize}
+
+\input{q1_protocol_figure.tex}
+
+
+\section{Validation scheme, tuning grids, random seeds, and computing environment}
+\label{sec:setup}
+
+\paragraph{Validation scheme.}
+Table~\ref{tab:validation} shows the data, split, tuning method and metric
+of each question. I always chose hyperparameters with cross-validation on the
+training part. I used the validation part for model comparison, error
+analysis, robustness and bootstrap. I used the Adult test part only once, at
+the end of Q5, and I never used the test part of California Housing.
+
+\begin{table}[H]
+\centering
+\caption{Validation scheme per question.}
+\label{tab:validation}
+\footnotesize
+\begin{tabular}{p{0.7cm}p{2.3cm}p{3.0cm}p{3.6cm}p{1.6cm}p{2.6cm}}
+\toprule
+Q & Data & Split & Tuning / estimation & Metric & Evaluation \\
+\midrule
+Q1 & Adult (8{,}000) & Stratified 60/20/20 (4{,}800 / 1{,}600 / 1{,}600) & Leakage demo: stratified 5-fold CV repeated 4 times on the training part & ROC-AUC & -- \\
+Q2 & Adult & Same split & Grid search, stratified 5-fold CV (shuffled) on the training part & Macro-F1 & Validation part \\
+Q3 & California Housing (20{,}640) & Random 60/20/20 (12{,}384 / 4{,}128 / 4{,}128) & Grid search, 5-fold CV (shuffled) on the training part & RMSE & Validation part (test unused) \\
+Q4 & Adult & Same split & Same folds and metric as Q2 & Macro-F1 & Validation part \\
+Q5 & Adult & Same split & Stratified 5-fold CV repeated 3 times (new folds) & Weighted score & Validation part; test once \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Tuning grids.}
+The search spaces and the selected values are in Table~\ref{tab:q2-tuning}
+(Q2), Table~\ref{tab:q3-tuning} (Q3) and Table~\ref{tab:q4-tuning} (Q4). They
+are defined in notebooks \texttt{05}, \texttt{08} and \texttt{06}. The frozen
+Q5 models are in Table~\ref{tab:q5-frozen}. All grid searches used
+\texttt{GridSearchCV}.
+
+\paragraph{Random seeds.}
+I used seed 42 (\texttt{SEED} in \texttt{common.py}) for the Adult
+subsample, the splits of both datasets, all CV folds used for tuning, the
+\texttt{random\_state} of every model, the noise features in the leakage
+demo, the random error sample in Q2e and the bootstrap in Q5. The
+stratified vs.\ random study in Q1b uses seeds 0--199. Q5 uses seed 43 for
+its repeated CV, so that the tuning folds are not used again, and seeds
+$42 + 100d$ ($d = 0,\dots,4$) for the five noise draws.
+
+\paragraph{Computing environment.}
+All experiments were run on one personal computer without a GPU:
+\begin{itemize}
+\item Operating system:  Microsoft Windows 11 Home, version 10.0.26300 N/A, build 26300.
+\item CPU: AMD Ryzen 5 7640HS w/ Radeon 760M Graphics, 6 cores and
+12 logical processors.
+\item RAM: 16 GB.
+\item Python (3.13.5) with scikit-learn (1.9.1), NumPy (2.5.5),
+pandas (3.1.2), SciPy (1.18.1) and Matplotlib (3.11.2), installed in
+one virtual environment (full list in \texttt{requirements.txt}).
+\item Grid searches used all CPU cores (\texttt{n\_jobs=-1}). The training
+and prediction times in Q4 and Q5 were measured on one core and depend on the
+computer.
+\end{itemize}
+
+
+\section{Results and interpretation}
+\label{sec:results}
+This section contains the results of Questions 2, 3 and 4.
+\input{q2.tex}
+\input{q3.tex}
+\input{q4.tex}
+
+\section{Error analysis, robustness, uncertainty, and limitations}
+\label{sec:robust}
+The error analyses are inside their questions: the classification errors
+are in Section~\ref{sec:q2-errors} and the largest regression residuals in
+Section~\ref{sec:q3}. This section contains Question 5 (a)--(d): CV
+comparison, robustness, bootstrap and model selection. The limitations of
+the whole study are given with the final test results in
+Section~\ref{sec:final}.
+\input{q5.tex}
+
+
+\section{Final model-selection rationale and test-set evaluation}
+\label{sec:final}
+\input{q5e.tex}
+
+\section{LLM usage disclosure}
+\label{sec:llm}
+I used LLMs ( Claude Sonnet 5.5 and Claude Opus 5.5) while writing the code, for help with
+code structure, debugging, environment setup and scikit-learn and Matplotlib
+syntax. Additionaly, requirement.txt and README.md files were written by them. I also used them for converting my report into latex code. I asked it to explain topics that were not covered in class
+(for example permutation importance, paired bootstrap and Lasso coefficient
+paths) and to help me interpret my notebook outputs. LLMs find the correct reference links for the methods and data sets used in the homework and wrote a properly formatted references part for the report. Finally, I used them for better translation of some parts in the report since my English were not sufficient enough.
+I ran all experiments myself, and all numbers
+in this report come from my own notebook outputs and saved result files. I
+checked the numbers in the report against these files. 
+Examples of my prompts (translated from Turkish):
+\begin{itemize}
+\item ``Check whether my executed notebook is correct. Also run the code
+from scratch in the correct order yourself, so I can see whether I did it
+correctly.'' (notebook 07)
+\item ``Let's move to the regression question. Give me the code cell by cell
+and explain each cell in simple words.'' (notebook 08)
+\item ``If there is a problem, tell me. Give me the updated README.''
+\item ``I added the new files to LaTeX, but nothing changes when I
+recompile.''
+\item ``Why exactly did we re-run notebook 07?''
+\item ``What exactly do I need to write in the system requirements part?
+Give me a template.''
+\item ``I finished the report. Check whether it follows the exam
+instructions and is consistent with my experiment results. Look for errors,
+inconsistencies and missing parts.''
+\end{itemize}
+
+\section{References and reproducibility appendix}
+\label{sec:refs}
+
+\subsection*{References}
+\begin{enumerate}
+\item B.~Becker and R.~Kohavi. Adult [dataset]. UCI Machine Learning
+Repository, 1996. \url{https://doi.org/10.24432/C5XW20}. Version used:
+OpenML dataset ``adult'', version 2.
+\item R.~K.~Pace and R.~Barry. Sparse spatial autoregressions.
+\emph{Statistics \& Probability Letters}, 33(3):291--297, 1997 (California
+Housing data, loaded with \texttt{sklearn.datasets.fetch\_cali
+fornia\_housing}).
+\item F.~Pedregosa et al. Scikit-learn: Machine learning in Python.
+\emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+\item L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+\item Y.~Freund and R.~E.~Schapire. A decision-theoretic generalization of
+on-line learning and an application to boosting. \emph{Journal of Computer
+and System Sciences}, 55(1):119--139, 1997.
+\item J.~H.~Friedman. Greedy function approximation: A gradient boosting
+machine. \emph{Annals of Statistics}, 29(5):1189--1232, 2001.
+\item A.~E.~Hoerl and R.~W.~Kennard. Ridge regression: Biased estimation for
+nonorthogonal problems. \emph{Technometrics}, 12(1):55--67, 1970.
+\item R.~Tibshirani. Regression shrinkage and selection via the lasso.
+\emph{Journal of the Royal Statistical Society, Series B}, 58(1):267--288,
+1996.
+\item B.~Efron and R.~J.~Tibshirani. \emph{An Introduction to the
+Bootstrap}. Chapman \& Hall, 1993.
+\item T.~Hastie, R.~Tibshirani and J.~Friedman. \emph{The Elements of
+Statistical Learning}, 2nd edition. Springer, 2009.
+\end{enumerate}
+
+\subsection*{Reproducibility}
+\begin{itemize}
+\item Repository: \url{https://github.com/AyseNBulut/ceng463_take_home_midterm.git}. The
+submitted archive also contains the data files, all saved tables and figures
+(\texttt{results/}) and the LaTeX source of this report.
+\item Installation: \texttt{pip install -r requirements.txt} (Python 3.13).
+\item Run the notebooks in order from the \texttt{notebooks/} folder,
+because they import \texttt{common.py} from the project root and use
+relative paths. For example:
+
+{\footnotesize
+\begin{verbatim}
+cd notebooks
+jupyter nbconvert --to notebook --execute --inplace 00_prepare_data.ipynb
+jupyter nbconvert --to notebook --execute --inplace 01_audit.ipynb
+jupyter nbconvert --to notebook --execute --inplace 02_split_and_preprocessing.ipynb
+jupyter nbconvert --to notebook --execute --inplace 03_leakage_demo.ipynb
+jupyter nbconvert --to notebook --execute --inplace 04_near_duplicates.ipynb
+jupyter nbconvert --to notebook --execute --inplace 05_q2_classifiers.ipynb
+jupyter nbconvert --to notebook --execute --inplace 06_q4_trees_ensembles.ipynb
+jupyter nbconvert --to notebook --execute --inplace 07_q5_selection.ipynb
+jupyter nbconvert --to notebook --execute --inplace 08_q3_regression.ipynb
+\end{verbatim}}
+
+\item Test-set protection: the test cell in notebook \texttt{07} evaluates
+the test set only if \texttt{RUN\_FINAL\_TEST = True} and the file
+\texttt{results/q5\_test\_done.txt} does not exist. If this file exists, the
+cell does not evaluate the test set again; it only shows the saved results
+from \texttt{results/q5\_test\_re
+sults.csv}. The file was created when the
+test was run (2026-12-05, 15:51).
+\item Re-run of notebook 07: after the test, I changed the test cell so that
+it shows the saved test results instead of raising an error when
+\texttt{q5\_test\_done.txt} exists. Then I re-ran notebook \texttt{07} from
+top to bottom (at 16:01) to check that it runs cleanly. The test itself was
+not evaluated again. This re-run had two side effects. First, it overwrote
+\texttt{results/q5\_frozen\_config.json}, and the copy named
+\texttt{q5\_frozen\_config\_original.json} was also made after the re-run, so
+the file saved before the test no longer exists and both files show a time
+after the test. Second, because timing results change from run to run, the
+cost scores and the random-weight results in
+\texttt{results/q5\_selection\_table.csv} and
+\texttt{q5\_random\_weights\_winners.csv} are slightly different from the
+tables in this report, which come from the first run that included the test
+(for example, the decision tree wins 71.6\% of the random weightings in the
+report and 64.4\% in the files). The cross-validation, robustness, bootstrap
+and test results did not change, because all seeds are fixed. The
+candidates, hyperparameters, weights, selection rule and selected model
+(decision tree) are the same in both runs, so the selection did not depend on
+the test results.
+\end{itemize}
+
+\end{document}

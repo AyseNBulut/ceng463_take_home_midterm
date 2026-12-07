@@ -1,0 +1,292 @@
+\subsection{Question 5: Robustness, uncertainty and model selection}
+\label{sec:q5}
+
+
+\subsubsection*{(a) Cross-validation scores and variation across folds}
+
+I selected five finalized candidates, the best model of each family by
+cross-validated Macro-F1 in Q2 and Q4: Logistic Regression (linear), Gaussian
+Naive Bayes (probabilistic), a single Decision Tree, a Random Forest (bagging
+ensemble) and Gradient Boosting (boosting ensemble). Their hyperparameters
+were frozen (Table~\ref{tab:q5-frozen}), and each candidate was evaluated with
+stratified 5-fold cross-validation repeated 3 times on the training set. The
+fold seed (43) differs from the seed used during tuning (42), so the models
+were not evaluated on the same folds on which they were tuned.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Frozen candidate configurations (selected in Questions 2 and 4 by 5-fold CV on the training part).}
+\label{tab:q5-frozen}
+\begin{tabular}{ll}
+\toprule
+Candidate & Hyperparameters \\
+\midrule
+Logistic regression & $C=0.1$, \texttt{class\_weight = balanced} \\
+Gaussian naive Bayes & \texttt{var\_smoothing} $=10^{-9}$ \\
+Decision tree & entropy, \texttt{max\_depth} 8, \texttt{min\_samples\_leaf} 5, \texttt{ccp\_alpha} 0 \\
+Random forest & 300 trees, \texttt{max\_depth} 10, \texttt{max\_features} 0.6 \\
+Gradient boosting & 200 estimators, learning rate 0.1, \texttt{max\_depth} 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Cross-validation scores (mean $\pm$ std over 15 folds).}
+\label{tab:q5-cv}
+\begin{tabular}{lccc}
+\toprule
+Model & Macro-F1 & Accuracy & ROC-AUC \\
+\midrule
+Logistic regression  & $0.7645 \pm 0.0126$ & $0.8024 \pm 0.0126$ & $0.8992 \pm 0.0070$ \\
+Gaussian naive Bayes & $0.7458 \pm 0.0134$ & $0.7853 \pm 0.0131$ & $0.8822 \pm 0.0118$ \\
+Decision tree        & $0.7662 \pm 0.0169$ & $0.8407 \pm 0.0096$ & $0.8778 \pm 0.0083$ \\
+Random forest        & $0.7797 \pm 0.0092$ & $0.8500 \pm 0.0064$ & $0.9034 \pm 0.0084$ \\
+Gradient boosting    & $0.7821 \pm 0.0082$ & $0.8518 \pm 0.0058$ & $0.9090 \pm 0.0081$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{results/q5_cv_folds.png}
+\caption{Macro-F1 over the 15 cross-validation folds of each candidate.}
+\label{fig:q5-cv}
+\end{figure}
+
+Table~\ref{tab:q5-cv} and Figure~\ref{fig:q5-cv} show the results. By mean
+Macro-F1, the ranking is Gradient Boosting (0.7821), Random Forest (0.7797),
+Decision Tree (0.7662), Logistic Regression (0.7645) and Gaussian NB
+(0.7458). Several neighboring models are very close: Gradient Boosting and
+Random Forest differ by 0.002, and the Decision Tree and Logistic Regression
+also by 0.002, which is much smaller than the fold-to-fold standard
+deviations (0.008--0.017). Only the gap between the two ensembles and the
+other models (about 0.013) is similar in size to the standard deviation. The
+Decision Tree is the least stable model (std 0.0169), as expected for a
+single high-variance tree, while Gradient Boosting is the most stable (std
+0.0082). \newline
+
+For most models, the CV scores are slightly lower than those found during
+tuning. During tuning, many configurations were compared on the same folds
+and the best one was selected, so its score was partly high by chance. On new
+folds this optimistic effect disappears. The drop is largest for the Decision
+Tree, which had the largest grid (160 configurations) and the highest
+variance. Finally, the 15 scores are not independent, because their training
+sets overlap strongly, so the standard deviation describes the variation
+across folds but is not a confidence interval.
+
+
+\subsubsection*{(b) Robustness study}
+
+For the robustness study, I simulated measurement or reporting errors by
+adding Gaussian noise to the five numeric validation features (age,
+education-num, capital-gain, capital-loss, hours-per-week). The standard
+deviation of the noise was 0.25, 0.5 and 1.0 times the training standard
+deviation of each feature, and the categorical features were not changed.
+For each severity, 5 noise draws were generated once and all models were
+evaluated on exactly the same corrupted copies of the same validation
+examples. The results are shown in Table~\ref{tab:q5-rob} and
+Figure~\ref{fig:q5-rob}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Validation Macro-F1 under numeric-feature noise (mean over 5 noise draws; severity 0 is the clean validation set).}
+\label{tab:q5-rob}
+\begin{tabular}{lcccc}
+\toprule
+Model & 0 & 0.25 & 0.5 & 1.0 \\
+\midrule
+Logistic regression  & 0.7685 & 0.7658 & 0.7487 & 0.6978 \\
+Gaussian naive Bayes & 0.7521 & 0.7274 & 0.6341 & 0.4851 \\
+Decision tree        & 0.7637 & 0.7510 & 0.7161 & 0.6336 \\
+Random forest        & 0.7785 & 0.7574 & 0.7173 & 0.6413 \\
+Gradient boosting    & 0.7900 & 0.7529 & 0.7170 & 0.6523 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{results/q5_robustness.png}
+\caption{Validation Macro-F1 versus noise severity (error bars: std over the 5 noise draws).}
+\label{fig:q5-rob}
+\end{figure}
+
+Logistic Regression is clearly the most robust model: its Macro-F1 drops by
+only 0.07 from clean data to severity 1.0. The three tree-based models lose
+about twice as much (0.13--0.14), and Gaussian NB collapses (a drop of 0.27),
+getting close to the Dummy baseline (0.432). As a result, the ranking
+changes: Gradient Boosting is the best model on clean data, but Logistic
+Regression is already the best at severity 0.25 and is clearly ahead at
+severity 1.0. The best model on clean data is therefore not necessarily the
+best model on noisy data.\newline
+
+The differences can be explained by how each model uses numeric inputs.
+Tree-based models make hard threshold decisions, for example ``capital-gain
+$>$ 5{,}095''. The training standard deviation of capital-gain is about
+7{,}700, so at high severity many people whose capital gain is zero appear to
+have gains of several thousand dollars, cross the threshold and suddenly
+receive a different prediction. Gaussian NB fits a normal distribution to
+each feature in each class. For mostly-zero features such as capital-gain and
+capital-loss, these distributions are very narrow, so noise moves values far
+outside them. There, one class becomes much more likely than the other for that single feature, and this feature alone decides the prediction.\newline
+
+This scenario has limitations. The noise is independent and symmetric, while
+real reporting errors can be systematic. Only numeric features were
+corrupted, and only one type of corruption was tested. For the skewed
+features, the noise is unrealistically large: values that are zero for most
+people become thousands of dollars, and some values become impossible, such
+as negative ages or non-integer years of education.
+
+
+\subsubsection*{(c) Paired bootstrap confidence intervals}
+
+To estimate the uncertainty of the differences between models, I used a
+paired bootstrap on the validation predictions, with Gradient Boosting as the
+reference. The sampling unit is one validation example (one person). I drew
+$B = 2{,}000$ resamples of 1{,}600 rows with replacement, and in each
+resample I computed the Macro-F1 of both models on the same resampled rows
+(which makes the bootstrap paired) and took their difference. The 95\%
+confidence interval is given by the 2.5th and 97.5th percentiles of the
+2{,}000 differences. The results are shown in Table~\ref{tab:q5-boot}, and the
+distribution for Gradient Boosting vs.\ Logistic Regression in
+Figure~\ref{fig:q5-boot}.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Paired bootstrap for the difference in validation Macro-F1 (gradient boosting minus model B).}
+\label{tab:q5-boot}
+\begin{tabular}{lcccc}
+\toprule
+Model B & Observed difference & 95\% CI low & 95\% CI high & Share of resamples with GB better \\
+\midrule
+Logistic regression  & 0.0215 & $-0.0025$ & 0.0456 & 0.9595 \\
+Gaussian naive Bayes & 0.0379 & 0.0117 & 0.0628 & 0.9985 \\
+Decision tree        & 0.0262 & 0.0073 & 0.0465 & 0.9970 \\
+Random forest        & 0.0115 & $-0.0040$ & 0.0278 & 0.9295 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\linewidth]{results/q5_bootstrap_hist.png}
+\caption{Bootstrap distribution of the Macro-F1 difference (gradient boosting minus logistic regression); dashed lines: 95\% interval.}
+\label{fig:q5-boot}
+\end{figure}
+
+The intervals for Gaussian NB [0.012, 0.063] and the Decision Tree [0.007,
+0.047] do not contain zero, so on this validation set the advantage of
+Gradient Boosting over these two models cannot be explained by the random
+choice of validation examples. The intervals for Logistic Regression
+[$-0.003$, 0.046] and Random Forest [$-0.004$, 0.028] contain zero. This means
+that the data do not allow me to separate Gradient Boosting from these two
+models; it does not mean that the models perform equally well, because the
+observed differences are still in favor of Gradient Boosting, and a larger
+validation set might show a real difference. The share of resamples in which
+Gradient Boosting is better is not the probability that it is better, and it
+is not a p-value. \newline
+
+The interval also has limits. It only captures the sampling variability of
+the 1{,}600 validation rows. It does not include the randomness of training,
+of the hyperparameter search or of the choice of the split, so the real
+uncertainty is probably larger than these intervals suggest.
+
+
+\subsubsection*{(d) Multi-criteria selection and sensitivity analysis}
+
+To choose the final model on more than one metric, I built a multi-criteria
+selection table (Table~\ref{tab:q5-select}) with five criteria: predictive
+performance (mean CV Macro-F1), robustness (mean validation Macro-F1 over the
+three noise severities), interpretability (my score from 1 to 5), cost
+(training and inference time, Table~\ref{tab:q5-time}) and implementation
+simplicity (my score from 1 to 5). Each criterion was min--max scaled across
+the five candidates to $[0, 1]$, where 1 is the best, and the final score is
+the weighted sum.\newline
+
+I assumed that the model is used by an analyst at a public agency who
+estimates income levels from survey data. For this user, correct predictions
+matter most, so performance has the largest weight (0.40). Survey answers
+often contain errors, so robustness has the second largest weight (0.20).
+Since the model makes decisions about people and the data contains sensitive
+attributes, the decisions should be explainable, so interpretability has a
+weight of 0.15. Cost has a weight of 0.15, because the model may be applied
+to large data. Simplicity has the smallest weight (0.10), because all
+candidates are standard scikit-learn models and the difference in
+implementation effort is limited. I gave the Decision Tree the highest
+interpretability score (5), because its decisions can be read as a few rules.
+Logistic Regression and Gaussian NB received 4: their coefficients or class
+means can be inspected, but there are many of them because of one-hot
+encoding. Random Forest and Gradient Boosting received 2, because they
+contain hundreds of trees and can only be explained indirectly, for example
+with permutation importance. For simplicity, Logistic Regression, Gaussian NB
+and the Decision Tree received 5 (few hyperparameters, fast training), and
+the two ensembles received 3 (more hyperparameters to tune and larger
+models).
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Training time and inference time (measured on the validation set; values vary between runs and machines).}
+\label{tab:q5-time}
+\begin{tabular}{lrr}
+\toprule
+Model & Fit time (s) & Inference (ms per 1000 rows) \\
+\midrule
+Logistic regression  & 0.122 & 4.65 \\
+Gaussian naive Bayes & 0.019 & 5.93 \\
+Decision tree        & 0.028 & 4.05 \\
+Random forest        & 2.235 & 32.33 \\
+Gradient boosting    & 1.424 & 6.81 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Scaled criteria (0--1, higher is better) and weighted score. Weights: performance 0.40, robustness 0.20, interpretability 0.15, cost 0.15, simplicity 0.10.}
+\label{tab:q5-select}
+\begin{tabular}{lccccc|c}
+\toprule
+Model & Perf. & Robust. & Interp. & Cost & Simplic. & Score \\
+\midrule
+Decision tree        & 0.562 & 0.695 & 1.000 & 0.962 & 1.0 & \textbf{0.758} \\
+Logistic regression  & 0.515 & 1.000 & 0.667 & 0.773 & 1.0 & 0.722 \\
+Gradient boosting    & 1.000 & 0.754 & 0.000 & 0.423 & 0.0 & 0.614 \\
+Random forest        & 0.934 & 0.737 & 0.000 & 0.000 & 0.0 & 0.521 \\
+Gaussian naive Bayes & 0.000 & 0.000 & 0.667 & 0.908 & 1.0 & 0.336 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With these weights, the Decision Tree has the highest score, followed by
+Logistic Regression and Gradient Boosting. The Decision Tree is only average
+in performance, but it receives full or nearly full scores for
+interpretability, cost and simplicity, while Gradient Boosting has the best
+performance but scores 0 for interpretability and simplicity.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{results/q5_weight_sensitivity.png}
+\caption{Left: weighted scores as the weight of performance varies. Right: share of 5{,}000 random weightings won by each model.}
+\label{fig:q5-sens}
+\end{figure}
+
+The sensitivity analysis (Figure~\ref{fig:q5-sens}) shows that the choice
+depends on the weight of performance. When this weight is varied from 0.10 to
+0.80 (with the other weights rescaled proportionally), the Decision Tree wins
+up to 0.50 and Gradient Boosting wins from 0.55 upwards. Thus, the chosen
+weight of 0.40 is close to the point where the decision changes. Over
+5{,}000 random weight vectors, the Decision Tree won 71.6\% of the time,
+Logistic Regression 24.3\% and Gradient Boosting only 4.2\%. Gradient
+Boosting wins rarely because it needs a performance weight above about 0.55,
+while in random weightings each criterion receives 0.2 on average.  \newline
+
+This result must be read together with the bootstrap in Q5c: the advantage of
+Gradient Boosting over the Decision Tree is statistically visible on the
+validation data. Choosing the Decision Tree is not a decision about accuracy;
+it means accepting a loss of about 0.026 Macro-F1 in exchange for
+interpretability, low cost and simplicity. Finally, min--max scaling has a
+limitation: it can turn a tiny difference into a large one. For example, the
+CV Macro-F1 of the Decision Tree and Logistic Regression differ by only
+0.002, and the worst model always receives 0 on each criterion, even if it is
+just slightly worse than the others.

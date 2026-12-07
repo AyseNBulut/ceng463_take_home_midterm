@@ -1,0 +1,18 @@
+{
+  "Dummy": {},
+  "LogReg": {
+    "clf__C": 0.1,
+    "clf__class_weight": "balanced"
+  },
+  "NaiveBayes": {
+    "clf__alpha": 0.5,
+    "pre__num__bins__n_bins": 3
+  },
+  "kNN": {
+    "clf__n_neighbors": 51,
+    "clf__weights": "uniform"
+  },
+  "NaiveBayes_Gaussian": {
+    "clf__var_smoothing": 1e-09
+  }
+}

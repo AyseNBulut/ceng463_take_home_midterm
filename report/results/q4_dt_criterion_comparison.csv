@@ -1,0 +1,3 @@
+param_clf__criterion,best,mean
+entropy,0.7742,0.7581
+gini,0.7684,0.7558

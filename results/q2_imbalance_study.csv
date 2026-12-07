@@ -1,0 +1,4 @@
+setting,accuracy,macro_f1,recall_<=50K,recall_>50K,precision_>50K
+"LogReg C=0.1, class_weight=None",0.8425,0.7672,0.9277,0.5718,0.7134
+"LogReg C=0.1, class_weight=balanced",0.8062,0.7685,0.7954,0.8407,0.5639
+Dummy (majority),0.7606,0.432,1.0,0.0,0.0

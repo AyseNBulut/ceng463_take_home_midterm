@@ -1,0 +1,279 @@
+\subsection{Classifiers, tuning, and validation results (Q2a--c)}
+\label{sec:q2-results}
+
+
+I trained four classifier families on the Q1 dataset and split: a Dummy
+classifier as a baseline, Logistic Regression, Naive Bayes and $k$-Nearest
+Neighbors. The Dummy classifier always predicts the most frequent class
+($\leq$50K), so it shows the score that can be reached without learning
+anything. If a model shows worse performance than the dummy model, that means
+the model learned nothing. Logistic Regression is a linear model that gives a
+weight to every feature, sums the weighted features and converts the result
+into a probability. Naive Bayes is a generative model that investigates the
+distribution of every feature in every class while assuming the features are
+independent given the class which is not correct. $k$-NN predicts the most
+common label of the $k$ closest examples. \newline
+
+Naive Bayes was evaluated with two representations. Bernoulli Naive Bayes
+expects binary features, but our numeric features are continuous. To make the
+data compatible, I cut each numeric feature into quantile bins learned on the
+training data and one-hot encoded the bins, so every input became binary. As
+a second representation, I used Gaussian Naive Bayes on the original numeric
+features plus one-hot encoded categorical features, which models each numeric
+feature with a normal distribution per class. Logistic Regression and $k$-NN
+use the standardized and one-hot encoded features from Q1c.\newline
+
+All models were selected by Macro-F1. Accuracy is misleading on this dataset,
+because the Dummy classifier already reaches 76\% accuracy without detecting a
+single $>$50K person, whereas Macro-F1 gives both classes equal weight.\newline
+
+
+Hyperparameters were tuned with GridSearchCV using 5-fold stratified
+cross-validation on the training set only, with the same folds and the same
+selection metric (Macro-F1) for every model. The search spaces, the selected
+values and the cross-validated scores are given in Table~\ref{tab:q2-tuning}.\newline
+
+For Logistic Regression, I tuned the regularization strength $C$, where a
+smaller $C$ forces smaller coefficients and a simpler model, and the class
+weighting. The selected setting was $C = 0.1$ with balanced class weights,
+which increases the penalty for errors on the minority class. For Bernoulli
+Naive Bayes, I tuned the number of quantile bins and the smoothing parameter
+$\alpha$, and the best setting was 3 bins with $\alpha = 0.5$. Gaussian Naive
+Bayes has only one numeric parameter (\texttt{var\_smoothing}), so, as allowed
+by the assignment, the second comparison for Naive Bayes is the
+representation choice: binned binary features (Bernoulli NB, 3 bins,
+$\alpha = 0.5$) versus raw numeric features (Gaussian NB). For $k$-NN, I tuned
+the number of neighbors $k$ and the weighting scheme, and the best setting was
+$k = 51$ with uniform weights.\newline
+
+Logistic Regression reached the highest cross-validated Macro-F1 (0.7657),
+followed by $k$-NN (0.7476), Gaussian NB (0.7449) and Bernoulli NB (0.7253),
+while the Dummy baseline reached only 0.4321. Three selected values lie at the
+edge of their grids: $k = 51$ is the largest value tried, 3 bins is the
+smallest, and $\texttt{var\_smoothing} = 10^{-9}$ is the smallest. This means
+that the true optimum may lie outside the searched range, for example a
+larger $k$ for $k$-NN. I did not extend the grids after the final evaluation,
+so I report this as a limitation.\newline
+
+
+\begin{table}[H]
+\centering
+\caption{Search spaces, selected hyperparameters and 5-fold CV Macro-F1 (training set only).}
+\label{tab:q2-tuning}
+\small
+\begin{tabular}{p{2.6cm}p{5.2cm}p{3.6cm}r}
+\toprule
+Model & Search space & Selected & CV Macro-F1 \\
+\midrule
+Dummy (majority) & -- & -- & 0.4321 \\
+Logistic regression & $C\in\{0.01,0.1,1,10,100\}$; class weight $\in\{$none, balanced$\}$ & $C=0.1$, balanced & 0.7657 \\
+Bernoulli NB (binned) & bins $\in\{3,5,10\}$; $\alpha\in\{0.1,0.5,1,2,5\}$ & bins $=3$, $\alpha=0.5$ & 0.7253 \\
+Gaussian NB & var.\ smoothing $\in\{10^{-9},10^{-7},10^{-5},10^{-3},10^{-1}\}$ & $10^{-9}$ & 0.7449 \\
+$k$-NN & $k\in\{5,15,31,51\}$; weights $\in\{$uniform, distance$\}$ & $k=51$, uniform & 0.7476 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\caption{Validation-set metrics of the tuned models (threshold 0.5, $n=1600$).}
+\label{tab:q2-metrics}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Accuracy & Macro-F1 & ROC-AUC & PR-AUC \\
+\midrule
+Dummy (majority) & 0.7606 & 0.4320 & 0.5000 & 0.2394 \\
+Logistic regression & 0.8062 & 0.7685 & 0.9040 & 0.7403 \\
+Bernoulli NB (binned) & 0.7738 & 0.7329 & 0.8745 & 0.6420 \\
+Gaussian NB & 0.7919 & 0.7521 & 0.8915 & 0.7225 \\
+$k$-NN & 0.8294 & 0.7517 & 0.8944 & 0.7119 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\caption{Per-class precision, recall and F1 on the validation set
+(support: 1217 for $\leq$50K, 383 for $>$50K).}
+\label{tab:q2-perclass}
+\begin{tabular}{llrrr}
+\toprule
+Model & Class & Precision & Recall & F1 \\
+\midrule
+Dummy (majority) & $\leq$50K & 0.7606 & 1.0000 & 0.8640 \\
+ & $>$50K & 0.0000 & 0.0000 & 0.0000 \\
+Logistic regression & $\leq$50K & 0.9407 & 0.7954 & 0.8620 \\
+ & $>$50K & 0.5639 & 0.8407 & 0.6751 \\
+Bernoulli NB (binned) & $\leq$50K & 0.9237 & 0.7658 & 0.8374 \\
+ & $>$50K & 0.5178 & 0.7990 & 0.6283 \\
+Gaussian NB & $\leq$50K & 0.9316 & 0.7839 & 0.8514 \\
+ & $>$50K & 0.5434 & 0.8172 & 0.6528 \\
+$k$-NN & $\leq$50K & 0.8693 & 0.9129 & 0.8906 \\
+ & $>$50K & 0.6708 & 0.5640 & 0.6128 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{results/q2_confusion_matrices.png}
+\caption{Validation confusion matrices of the tuned models.}
+\label{fig:q2-cm}
+\end{figure}
+
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{results/q2_roc_pr_curves.png}
+\caption{ROC and precision--recall curves on the validation set.}
+\label{fig:q2-rocpr}
+\end{figure}
+
+
+The validation metrics of the tuned models are reported in
+Table~\ref{tab:q2-metrics}, the per-class precision, recall and F1 in
+Table~\ref{tab:q2-perclass}, the confusion matrices in Figure~\ref{fig:q2-cm}
+and the ROC and precision--recall curves in Figure~\ref{fig:q2-rocpr}.
+Threshold-based metrics use a probability threshold of 0.5, while ROC-AUC and
+PR-AUC are computed from the predicted probabilities. Since the task is
+binary, no multiclass ROC-AUC formulation is needed.\newline
+
+The ranking depends on the metric. $k$-NN has the highest accuracy (0.8294),
+but Logistic Regression has the highest Macro-F1 (0.7685), ROC-AUC (0.9040)
+and PR-AUC (0.7403). The per-class results explain this difference: $k$-NN
+recovers only 56\% of the $>$50K class, while Logistic Regression recovers
+84\%. $k$-NN is very accurate on the majority class, which dominates accuracy,
+so its accuracy hides that it misses almost half of the positive examples.\newline
+
+The cross-validated and validation Macro-F1 scores are close for every model
+(the differences are below 0.01, e.g., 0.7657 vs.\ 0.7685 for Logistic
+Regression), so the selected settings were not overfitted to the CV folds.
+Some differences between models are too small to claim a winner: $k$-NN and
+Gaussian NB differ by only 0.0004 in validation Macro-F1, which can easily be
+due to chance. The uncertainty of such differences is analyzed with a paired
+bootstrap in Q5.\newline
+
+The two Naive Bayes representations show the effect of representation.
+Binning the numeric features into three intervals loses information: for
+example, people working 41 and 99 hours per week can fall into the same bin,
+and the mostly-zero capital-gain feature produces almost meaningless bins. As
+a result, Bernoulli NB is worse than Gaussian NB on every metric, even though
+the normality assumption of Gaussian NB does not hold for binary or highly
+skewed features.\newline
+
+For this dataset, Macro-F1 is the most useful measure. The classes are
+imbalanced and both of them matter, and accuracy rewards a model that ignores
+the minority class: the Dummy classifier reaches 76\% accuracy with zero
+recall for $>$50K. As a threshold-independent complement, PR-AUC is more
+informative than ROC-AUC, because it focuses on the positive class and its
+chance level equals the positive share (0.24) instead of 0.5, so it is less
+optimistic when there is an imbalance.
+
+
+\subsection{Class imbalance (Q2d)}
+\label{sec:q2-imbalance}
+\begin{table}[H]
+\centering
+\caption{Effect of class weighting (logistic regression, $C=0.1$) and the dummy baseline.}
+\label{tab:q2-imbalance}
+\begin{tabular}{lrrrrr}
+\toprule
+Setting & Acc. & Macro-F1 & Recall $\leq$50K & Recall $>$50K & Prec.\ $>$50K \\
+\midrule
+LogReg, no weights & 0.8425 & 0.7672 & 0.9277 & 0.5718 & 0.7134 \\
+LogReg, balanced & 0.8062 & 0.7685 & 0.7954 & 0.8407 & 0.5639 \\
+Dummy (majority) & 0.7606 & 0.4320 & 1.0000 & 0.0000 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To study the effect of class imbalance, I trained the same Logistic
+Regression model ($C = 0.1$) with and without balanced class weights; the
+validation results are shown in Table~\ref{tab:q2-imbalance}. Balanced
+weights make errors on the minority class more costly during training, so the
+model predicts $>$50K more often. \newline
+
+With balanced weights, the recall of the $>$50K class increased from 0.57 to
+0.84, so the model now finds most of the high-income people. The cost is a
+lower precision for $>$50K (from 0.71 to 0.56) and a lower recall for
+$\leq$50K (from 0.93 to 0.80). Accuracy decreased from 0.8425 to 0.8062, while
+Macro-F1 stayed almost the same (0.7672 vs.\ 0.7685). In other words, class
+weighting did not make the model better overall; it changed the type of
+error, producing more false alarms in exchange for fewer missed high-income
+people. Which weight setting is preferable depends on the relative cost of
+the two errors in the application.\newline
+
+Aggregate accuracy can clearly hide important failures. The Dummy classifier
+reaches 76\% accuracy while detecting none of the $>$50K people.
+Additionally, if we had selected the model according to its accuracy, the
+unweighted model would have been chosen, even though it misses 43\% of the
+minority class. Class-wise recall and Macro-F1 reveal these failures, while
+accuracy does not.\newline
+
+\subsection{Error analysis (Q2e)}
+\label{sec:q2-errors}
+
+
+For the error analysis, I used the finalized Logistic Regression model, which
+had the best cross-validated Macro-F1. It made 310 errors on the validation
+set. I examined 20 of them: the 10 errors where the model was most confident
+in the wrong label and 10 randomly selected errors (seed 42). The test labels
+were not used. I grouped the errors into five patterns, as in
+Table~\ref{tab:q2-errors}.
+
+
+\begin{table}[H]
+\centering
+\caption{Categories of the 20 examined validation errors (logistic regression).}
+\label{tab:q2-errors}
+\small
+\begin{tabular}{p{3.2cm}rp{4.4cm}p{4.2cm}}
+\toprule
+Error pattern & Count & Typical input characteristics & Proposed improvement \\
+\midrule
+FP: small non-zero capital gain & 4 & Capital-gain between 2{,}407 and 5{,}013; confident wrong predictions ($p = 0.80$--$0.98$) & Log-transform capital-gain; add an indicator for large gains \\
+FP: married husband with very long hours & 6 & Married husbands working 60--99 h/week, including manual occupations; 99 h is likely a top-code & Bin or cap hours-per-week; treat 98/99 as a separate value \\
+FP: married husband with a bachelor's degree & 3 & education-num $=13$, 40--50 h/week, often self-employed in farming or crafts & Interaction features (occupation $\times$ education); nonlinear models (Q4) \\
+FP: borderline predictions & 5 & $p$ between 0.52 and 0.63; married men in craft or service occupations & Tune the decision threshold on cross-validated predictions \\
+FN: atypical high earners & 2 & Widowed or never-married, sometimes low education & Limited by missing information (e.g., wealth) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+Most of the errors are one-sided: 18 of the 20 are false positives (the model
+predicted $>$50K for a $\leq$50K person), and 16 of the 20 contains married
+men whose relationship is ``Husband''. This agrees with the imbalance study in
+Q2d: balanced class weights make the model more willing to predict $>$50K,
+and the model relies heavily on marital status and relationship, which are
+strong but imperfect signals of high income. \newline
+
+The most confident false positives come from two numeric features. First,
+four people had small non-zero capital gains (between 2{,}407 and 5{,}013). A
+linear model learns a single slope for capital-gain, so any gain increases
+the predicted probability, although high income is mainly associated with
+much larger gains. Second, six married men worked 60 to 99 hours per week,
+including in manual occupations such as craft repair and transport. Long
+hours do not necessarily mean high income, and the value 99 is probably a
+top-code. Three further false positives were married men with a bachelor's
+degree and normal working hours, often self-employed in farming or crafts; a
+linear model adds the effects of education and occupation separately and
+cannot capture that the same degree pays less in some occupations. Five
+errors were cases with predicted probabilities between 0.52 and 0.63, where
+the model was not confident and only just crossed the 0.5 threshold. The two
+false negatives were atypical high earners, a widowed man with low education
+and a young never-married government employee, whose income is probably
+explained by information that is not in the data.\newline
+
+Based on these patterns, I suggest the following improvements, which can all
+be evaluated with cross-validation or validation data only: (1) tune the
+decision threshold on cross-validated training predictions instead of using
+0.5, which targets the errors that is around the treshold; (2) transform the
+skewed numeric features, for example with a log transform or an indicator for
+large gains for capital-gain and binned hours-per-week, so that small gains
+and extreme hours are not treated as strong evidence; (3) use nonlinear
+models that can learn interactions such as the one between occupation and
+education, which is tested with tree ensembles in Q4.\newline
